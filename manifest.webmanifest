@@ -1,0 +1,17 @@
+{
+  "name": "Maraîcher Pro – Assistant technique",
+  "short_name": "Maraîcher Pro",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f7f8f3",
+  "theme_color": "#244b35",
+  "description": "Carnet de bord technique pour exploitation maraîchère.",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#244b35">
+  <meta name="description" content="Assistant technique personnel pour exploitation maraîchère.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <title>Maraîcher Pro</title>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark">🌱</div><div><strong>Maraîcher Pro</strong><small>Assistant technique</small></div></div>
+    <button class="icon-btn" id="exportBtn" title="Exporter les données" aria-label="Exporter les données">⇩</button>
+  </header>
+
+  <main>
+    <section class="welcome">
+      <div>
+        <p class="eyebrow">TON EXPLOITATION</p>
+        <h1>Bonjour,<br>on cultive quoi aujourd'hui ?</h1>
+        <p class="muted">Ton carnet de bord technique, prêt à être personnalisé.</p>
+      </div>
+      <div class="sun">☀️</div>
+    </section>
+
+    <section class="stats">
+      <article class="stat"><span class="stat-icon">🏡</span><strong>1 300 m²</strong><small>Serres déclarées</small></article>
+      <article class="stat"><span class="stat-icon">🌾</span><strong id="plotCount">0</strong><small>Parcelles ajoutées</small></article>
+      <article class="stat"><span class="stat-icon">🗓️</span><strong id="taskCount">0</strong><small>Travaux à venir</small></article>
+    </section>
+
+    <section class="section">
+      <div class="section-heading"><div><p class="eyebrow">ORGANISATION</p><h2>À faire</h2></div><button class="text-btn" data-tab="tasks">Tout voir →</button></div>
+      <div id="todayTasks" class="task-preview empty-state">Aucun travail planifié pour le moment.<br>Ajoute tes premières interventions.</div>
+    </section>
+
+    <section class="section">
+      <div class="section-heading"><div><p class="eyebrow">ACCÈS RAPIDE</p><h2>Mon exploitation</h2></div></div>
+      <div class="quick-grid">
+        <button class="quick-card" data-tab="plots"><span>🗺️</span><b>Parcelles</b><small>Serres et plein champ</small></button>
+        <button class="quick-card" data-tab="crops"><span>🥬</span><b>Cultures</b><small>Espèces et variétés</small></button>
+        <button class="quick-card" data-tab="tasks"><span>🧑‍🌾</span><b>Travaux</b><small>Planifier les opérations</small></button>
+        <button class="quick-card" data-tab="advisor"><span>💡</span><b>Conseiller</b><small>Préparer tes questions</small></button>
+      </div>
+    </section>
+
+    <section class="tip">
+      <span>🌿</span><div><b>On commence simplement</b><p>Ajoute tes parcelles, puis tes cultures. Tu pourras ensuite planifier les tailles, faux semis, désherbages et autres interventions.</p></div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-tab="home"><span>⌂</span>Accueil</button>
+    <button class="nav-item" data-tab="plots"><span>▦</span>Parcelles</button>
+    <button class="nav-item" data-tab="crops"><span>♧</span>Cultures</button>
+    <button class="nav-item" data-tab="tasks"><span>✓</span>Travaux</button>
+    <button class="nav-item" data-tab="advisor"><span>✳</span>Conseiller</button>
+  </nav>
+
+  <dialog id="entryDialog">
+    <form method="dialog" id="entryForm">
+      <div class="dialog-head"><div><p class="eyebrow" id="formEyebrow">AJOUTER</p><h2 id="formTitle">Nouvel élément</h2></div><button class="icon-btn" value="cancel" aria-label="Fermer">×</button></div>
+      <div id="formFields"></div>
+      <div class="form-actions"><button class="secondary-btn" value="cancel">Annuler</button><button class="primary-btn" id="saveEntry" value="default">Enregistrer</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="detailDialog">
+    <div class="dialog-head"><div><p class="eyebrow">DÉTAIL</p><h2 id="detailTitle"></h2></div><button class="icon-btn" id="closeDetail">×</button></div>
+    <div id="detailBody"></div>
+    <div class="form-actions"><button class="danger-btn" id="deleteEntry">Supprimer</button><button class="primary-btn" id="closeDetail2">Fermer</button></div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
