@@ -75,6 +75,28 @@ function openDetail(type,id){
  if(type==='tasks'){$('#detailBody').insertAdjacentHTML('beforeend',`<button class="secondary-btn" id="toggleDone" style="width:100%;margin-top:12px">${item.done?'Remettre à faire':'Marquer comme terminé'}</button>`);$('#toggleDone').onclick=()=>{item.done=!item.done;save();$('#detailDialog').close();render();};}
  $('#detailDialog').showModal();
 }
-$('#exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='maraicher-pro-donnees.json';a.click();URL.revokeObjectURL(a.href);};
+$('#exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='maraicher-pro-donnees.json';a.click();URL.revokeObjectURL(a.href);};$('#importBtn').onclick=()=>$('#importFile').click();
+
+$('#importFile').onchange=async e=>{
+  const file=e.target.files[0];
+  if(!file)return;
+  try{
+    const data=JSON.parse(await file.text());
+    if(!data||!Array.isArray(data.plots))throw new Error();
+    if(!confirm('Importer les données ? Cela remplacera les données actuelles de cet appareil.'))return;
+    db={
+      plots:data.plots,
+      crops:Array.isArray(data.crops)?data.crops:[],
+      tasks:Array.isArray(data.tasks)?data.tasks:[],
+      notes:Array.isArray(data.notes)?data.notes:[]
+    };
+    save();
+    renderHome();
+    alert('Importation réussie !');
+  }catch(err){
+    alert('Fichier invalide. Vérifie le fichier choisi.');
+  }
+  e.target.value='';
+};
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 renderHome();
