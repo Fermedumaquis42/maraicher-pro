@@ -22,7 +22,7 @@ function renderHome(){
   const upcoming=db.tasks.filter(t=>!t.done).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).slice(0,3);
   $('#todayTasks').innerHTML=upcoming.length?upcoming.map(t=>`<div class="list-card" data-open="tasks" data-id="${t.id}"><div><b>${esc(t.title)}</b><small>${esc(t.crop||'Culture à préciser')} · ${esc(t.plot||'Parcelle à préciser')}</small></div><span class="task-date">${t.date?new Date(t.date+'T12:00:00').toLocaleDateString('fr-FR',{day:'2-digit',month:'short'}):'À dater'}</span></div>`).join(''): 'Aucun travail planifié pour le moment.<br>Ajoute tes premières interventions.';
   $('#plotCount').textContent=db.plots.length;
-  const greenhouseArea=db.plots.filter(p=>p.type==='Serre').reduce((sum,p)=>{
+  const greenhouseArea=db.plots.filter(p=>String(p.type||'').trim().toLowerCase()==='serre').reduce((sum,p)=>{
   const n=Number(String(p.area||'').replace(',','.').match(/[0-9]+(?:\.[0-9]+)?/)?.[0]||0);
   return sum+n;
 },0);
