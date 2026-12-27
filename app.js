@@ -39,6 +39,21 @@ let currentTab='home', detailRef=null, currentFilter='Toutes';
 const $=s=>document.querySelector(s);
 const homeMarkup=document.querySelector('main').innerHTML;
 const save=()=>localStorage.setItem(STORE,JSON.stringify(db));
+async function syncToCloud() {
+  if (!currentUser) return;
+
+  const { error } = await supabaseClient
+    .from('maraicher_data')
+    .upsert({
+      user_id: currentUser.id,
+      data: db,
+      updated_at: new Date().toISOString()
+    });
+
+  if (error) {
+    console.error('Erreur synchronisation :', error);
+  }
+}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 function setTab(tab){currentTab=tab;document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));render();}
