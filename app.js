@@ -2,6 +2,38 @@ const STORE='maraicherPro_v1';
 const SUPABASE_URL='https://bcbvxratyerhijwbswev.supabase.co';
 const SUPABASE_KEY='sb_publishable_RoifVpoqi8NqGZQZrvUduQ_e0GG1qu-';
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let currentUser = null;
+
+async function login() {
+  const email = document.querySelector('#loginEmail').value;
+  const password = document.querySelector('#loginPassword').value;
+  const status = document.querySelector('#authStatus');
+
+  status.textContent = 'Connexion...';
+
+  const { data, error } = await supabaseClient.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    status.textContent = 'Erreur : ' + error.message;
+    return;
+  }
+
+  currentUser = data.user;
+  status.textContent = 'Connecté !';
+  document.querySelector('#loginBtn').hidden = true;
+  document.querySelector('#logoutBtn').hidden = false;
+}document.querySelector('#loginBtn').onclick = login;
+
+document.querySelector('#logoutBtn').onclick = async () => {
+  await supabaseClient.auth.signOut();
+  currentUser = null;
+  document.querySelector('#loginBtn').hidden = false;
+  document.querySelector('#logoutBtn').hidden = true;
+  document.querySelector('#authStatus').textContent = 'Déconnecté';
+};
 let db=JSON.parse(localStorage.getItem(STORE)||'{"plots":[{"id":"serres","name":"Serres","type":"Serre","area":"1 300 m²","notes":"Surface totale déclarée"}],"crops":[],"tasks":[],"notes":[]}');
 let currentTab='home', detailRef=null, currentFilter='Toutes';
 const $=s=>document.querySelector(s);
