@@ -40,6 +40,26 @@ const $=s=>document.querySelector(s);
 const homeMarkup=document.querySelector('main').innerHTML;
 const save=()=>localStorage.setItem(STORE,JSON.stringify(db));
 async function syncToCloud() {
+  async function loadFromCloud() {
+  const { data, error } = await supabaseClient
+    .from('maraicher_data')
+    .select('data')
+    .eq('user_id', currentUser.id)
+    .maybeSingle();
+
+  if (error) {
+    console.error('Erreur chargement cloud :', error);
+    return;
+  }
+
+  if (data) {
+    db = data.data;
+    save();
+    renderHome();
+  } else {
+    await syncToCloud();
+  }
+}
   if (!currentUser) return;
 
   const { error } = await supabaseClient
