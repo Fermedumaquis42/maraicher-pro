@@ -76,6 +76,13 @@
     <div class="form-actions"><button class="danger-btn" id="deleteEntry">Supprimer</button><button class="primary-btn" id="closeDetail2">Fermer</button></div>
   </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <div id="authBox">
+  <input id="loginEmail" type="email" placeholder="Adresse mail">
+  <input id="loginPassword" type="password" placeholder="Mot de passe">
+  <button id="loginBtn">Se connecter</button>
+  <button id="logoutBtn" hidden>Se déconnecter</button>
+  <p id="authStatus"></p>
+</div>
   <script src="app.js"></script>
 </body>
 </html>
