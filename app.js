@@ -22,6 +22,7 @@ async function login() {
   }
 
   currentUser = data.user;
+  await loadFromCloud();
   status.textContent = 'Connecté !';
   document.querySelector('#loginBtn').hidden = true;
   document.querySelector('#logoutBtn').hidden = false;
