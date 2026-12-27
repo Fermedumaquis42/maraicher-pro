@@ -1,4 +1,7 @@
 const STORE='maraicherPro_v1';
+const SUPABASE_URL='https://bcbvxratyerhijwbswev.supabase.co';
+const SUPABASE_KEY='sb_publishable_RoifVpoqi8NqGZQZrvUduQ_e0GG1qu-';
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let db=JSON.parse(localStorage.getItem(STORE)||'{"plots":[{"id":"serres","name":"Serres","type":"Serre","area":"1 300 m²","notes":"Surface totale déclarée"}],"crops":[],"tasks":[],"notes":[]}');
 let currentTab='home', detailRef=null, currentFilter='Toutes';
 const $=s=>document.querySelector(s);
