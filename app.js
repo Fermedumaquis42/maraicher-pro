@@ -39,7 +39,10 @@ let db=JSON.parse(localStorage.getItem(STORE)||'{"plots":[{"id":"serres","name":
 let currentTab='home', detailRef=null, currentFilter='Toutes';
 const $=s=>document.querySelector(s);
 const homeMarkup=document.querySelector('main').innerHTML;
-const save=()=>localStorage.setItem(STORE,JSON.stringify(db));
+const save=()=>{
+  localStorage.setItem(STORE,JSON.stringify(db));
+  if(currentUser) syncToCloud();
+};
 async function syncToCloud() {
   async function loadFromCloud() {
   const { data, error } = await supabaseClient
