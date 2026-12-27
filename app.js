@@ -44,7 +44,41 @@ const save=()=>{
   if(currentUser) syncToCloud();
 };
 async function syncToCloud() {
-  async function loadFromCloud() {
+  if (!currentUser) return;
+
+  const { error } = await supabaseClient
+    .from('maraicher_data')
+    .upsert({
+      user_id: currentUser.id,
+      data: db,
+      updated_at: new Date().toISOString()
+    });
+
+  if (error) {
+    console.error('Erreur synchronisation :', error);
+  }
+}
+
+async function loadFromCloud() {
+  const { data, error } = await supabaseClient
+    .from('maraicher_data')
+    .select('data')
+    .eq('user_id', currentUser.id)
+    .maybeSingle();
+
+  if (error) {
+    console.error('Erreur chargement cloud :', error);
+    return;
+  }
+
+  if (data) {
+    db = data.data;
+    save();
+    renderHome();
+  } else {
+    await syncToCloud();
+  }
+}
   const { data, error } = await supabaseClient
     .from('maraicher_data')
     .select('data')
