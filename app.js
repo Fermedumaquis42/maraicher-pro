@@ -35,7 +35,7 @@ async function loadFromCloud(){
     .maybeSingle();
 
   if(error){
-    console.error('Erreur chargement cloud :',error);
+console.error('Erreur chargement cloud :', JSON.stringify(error));
     alert('Impossible de charger les données cloud. Tes données locales sont conservées.');
     return;
   }
