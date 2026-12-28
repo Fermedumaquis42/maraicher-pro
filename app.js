@@ -3,6 +3,7 @@ const SUPABASE_URL='https://bcbvxratyerhijwbswev.supabase.co';
 const SUPABASE_KEY='sb_publishable_RoifVpoqi8NqGZQZrvUduQ_e0GG1qu-';
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let currentUser=null;
+const SYNCED=STORE+'_synced'; // '1' = cet appareil est à jour avec le cloud
 
 let db=JSON.parse(localStorage.getItem(STORE)||'{"plots":[{"id":"serres","name":"Serres","type":"Serre","area":"1 300 m²","notes":"Surface totale déclarée"}],"crops":[],"tasks":[],"notes":[]}');
 let currentTab='home',detailRef=null,currentFilter='Toutes';
@@ -12,8 +13,14 @@ const homeMarkup=document.querySelector('main').innerHTML;
 
 const save=()=>{
   localStorage.setItem(STORE,JSON.stringify(db));
-  if(currentUser) syncToCloud().catch(err=>console.error('Erreur cloud :',err));
+  localStorage.setItem(SYNCED,'0');
+  if(currentUser) syncToCloud().catch(showCloudError);
 };
+
+function showCloudError(err){
+  console.error('Erreur cloud :',err);
+  $('#authStatus').textContent='Synchronisation impossible : '+(err.message||err)+' (code '+(err.code||'?')+')';
+}
 
 async function syncToCloud(){
   if(!currentUser)return;
@@ -25,6 +32,7 @@ async function syncToCloud(){
       updated_at:new Date().toISOString()
     });
   if(error)throw error;
+  localStorage.setItem(SYNCED,'1');
 }
 
 async function loadFromCloud(){
@@ -36,8 +44,7 @@ async function loadFromCloud(){
 
   if(error){
 console.error('Erreur chargement cloud :', JSON.stringify(error));
-    alert('Impossible de charger les données cloud. Tes données locales sont conservées.');
-    return;
+    throw error;
   }
 
   const cloudData=data?.data;
@@ -53,7 +60,7 @@ console.error('Erreur chargement cloud :', JSON.stringify(error));
     db.tasks.length>0||db.notes.length>0;
 
   if(cloudHasData){
-    if(confirm('Des données existent dans le cloud. Veux-tu les charger ? Tes données locales seront remplacées.')){
+    if(localStorage.getItem(SYNCED)==='1'||confirm('Des données existent dans le cloud. OK : les charger sur cet appareil. Annuler : remplacer le cloud par les données de cet appareil.')){
       db={
         plots:Array.isArray(cloudData.plots)?cloudData.plots:[],
         crops:Array.isArray(cloudData.crops)?cloudData.crops:[],
@@ -61,7 +68,8 @@ console.error('Erreur chargement cloud :', JSON.stringify(error));
         notes:Array.isArray(cloudData.notes)?cloudData.notes:[]
       };
       localStorage.setItem(STORE,JSON.stringify(db));
-      renderHome();
+      localStorage.setItem(SYNCED,'1');
+      render();
     }else{
       await syncToCloud();
     }
@@ -85,11 +93,19 @@ async function login(){
     return;
   }
 
-  currentUser=data.user;
-  await loadFromCloud();
-  status.textContent='Connecté !';
+  await connect(data.user);
+}
+
+async function connect(user){
+  currentUser=user;
   $('#loginBtn').hidden=true;
   $('#logoutBtn').hidden=false;
+  try{
+    await loadFromCloud();
+    $('#authStatus').textContent='Connecté et synchronisé';
+  }catch(err){
+    showCloudError(err);
+  }
 }
 
 $('#loginBtn').onclick=login;
@@ -97,6 +113,7 @@ $('#loginBtn').onclick=login;
 $('#logoutBtn').onclick=async()=>{
   await supabaseClient.auth.signOut();
   currentUser=null;
+  localStorage.removeItem(SYNCED);
   $('#loginBtn').hidden=false;
   $('#logoutBtn').hidden=true;
   $('#authStatus').textContent='Déconnecté';
@@ -297,3 +314,8 @@ if('serviceWorker'in navigator){
 }
 
 renderHome();
+
+// Reste connecté après la fermeture de l'appli
+supabaseClient.auth.getSession().then(({data})=>{
+  if(data.session) connect(data.session.user);
+});
