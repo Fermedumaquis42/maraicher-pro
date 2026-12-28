@@ -151,12 +151,8 @@ function renderHome(){
   $('main').innerHTML=homeMarkup;
   const upcoming=db.tasks.filter(t=>!t.done).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).slice(0,3);
   $('#todayTasks').innerHTML=upcoming.length?upcoming.map(t=>`<div class="list-card" data-open="tasks" data-id="${t.id}"><div><b>${esc(t.title)}</b><small>${esc(t.crop||'Culture à préciser')} · ${esc(t.plot||'Parcelle à préciser')}</small></div><span class="task-date">${t.date?new Date(t.date+'T12:00:00').toLocaleDateString('fr-FR',{day:'2-digit',month:'short'}):'À dater'}</span></div>`).join(''):'Aucun travail planifié pour le moment.<br>Ajoute tes premières interventions.';
-  $('#plotCount').textContent=db.plots.length;
-  const greenhouseArea=db.plots.filter(p=>p.type==='Serre').reduce((sum,p)=>{
-    const area=parseFloat(String(p.area).replace(',','.'));
-    return sum+(Number.isFinite(area)?area:0);
-  },0);
-  $('#greenhouseArea').textContent=greenhouseArea.toLocaleString('fr-FR')+' m²';
+  $('#greenhouseArea').textContent=totalSurface(db.plots.filter(p=>ABRIS.includes(p.type)));
+  $('#fieldArea').textContent=totalSurface(db.plots.filter(p=>p.type==='Plein champ'));
   $('#taskCount').textContent=db.tasks.filter(t=>!t.done).length;
   document.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>{
     setTab(el.dataset.open);
@@ -164,9 +160,32 @@ function renderHome(){
   });
 }
 
+const ABRIS=['Serre','Tunnel','Pépinière'];
+
+// Comprend « 1 300 m² », « 160m2 », « 0,5 ha »
+function surface(p){
+  const t=String(p.area??'').replace(/\s/g,'').replace(',','.');
+  const n=parseFloat(t);
+  if(!Number.isFinite(n))return 0;
+  return /ha/i.test(t)?n*10000:n;
+}
+const totalSurface=list=>list.reduce((sum,p)=>sum+surface(p),0).toLocaleString('fr-FR')+' m²';
+
+function plotSection(title,list,vide){
+  return `<div class="section"><div class="section-heading"><h2>${title}</h2><small>${list.length} · ${totalSurface(list)}</small></div>${list.map(p=>card(p.name,p.area||'Surface non renseignée',p.type,p.id)).join('')||empty(vide)}</div>`;
+}
+
 function renderPlots(){
-  shell('Mes parcelles','Organise tes serres et tes zones de plein champ.',`<button class="primary-btn add-btn" id="addPlot">＋ Ajouter une parcelle</button><div id="items">${db.plots.map(p=>card(p.name,`${p.type} · ${p.area||'Surface non renseignée'}`,p.type,p.id)).join('')||empty('Aucune parcelle. Ajoute une serre ou une zone de plein champ.')}</div>`);
-  $('#addPlot').onclick=()=>openForm('plot');
+  const abris=db.plots.filter(p=>ABRIS.includes(p.type));
+  const champ=db.plots.filter(p=>p.type==='Plein champ');
+  const autres=db.plots.filter(p=>!ABRIS.includes(p.type)&&p.type!=='Plein champ');
+  shell('Mes parcelles','Serres et plein champ, chacun de son côté.',
+    `<button class="primary-btn add-btn" id="addSerre">＋ Ajouter une serre ou un abri</button><button class="secondary-btn add-btn" id="addChamp">＋ Ajouter une parcelle de plein champ</button>`
+    +plotSection('🏡 Serres et abris',abris,'Aucune serre enregistrée.')
+    +plotSection('🌾 Plein champ',champ,'Aucune parcelle de plein champ.')
+    +(autres.length?plotSection('Autres',autres,''):''));
+  $('#addSerre').onclick=()=>openForm('plot','Serre');
+  $('#addChamp').onclick=()=>openForm('plot','Plein champ');
   bindCards('plots');
 }
 
@@ -217,7 +236,7 @@ const fields={
   task:[['title','Intervention','select',['Faux semis','Préparation du sol','Semis','Plantation','Désherbage manuel','Désherbage mécanique','Taille','Ébourgeonnage','Effeuillage','Palissage','Irrigation','Fertilisation','Surveillance maladies / ravageurs','Récolte','Autre']],['date','Date prévue','date'],['type','Précision','text','Ex. : 1er passage, côté nord…'],['crop','Culture concernée','select',()=>['Non précisé',...db.crops.map(c=>c.name)]],['plot','Parcelle','select',()=>db.plots.map(p=>p.name)],['notes','Consignes / observations','textarea','Conditions, matériel, résultat…']]
 };
 
-function openForm(type){
+function openForm(type,plotType){
   const title={plot:'Nouvelle parcelle',crop:'Nouvelle culture',task:'Nouvelle intervention'}[type];
   $('#formTitle').textContent=title;
   $('#formEyebrow').textContent='AJOUTER';
@@ -234,6 +253,7 @@ function openForm(type){
     }
     return `<div class="field"><label>${label}</label>${input}</div>`;
   }).join('');
+  if(plotType)$('#formFields [name="type"]').value=plotType;
   $('#entryDialog').showModal();
   $('#entryForm').onsubmit=e=>{
     e.preventDefault();
