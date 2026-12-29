@@ -19,3 +19,8 @@ main{max-width:760px;margin:auto;padding:20px 17px}.welcome{background:var(--gre
   margin: 8px 0;
   padding: 10px;
 }
+
+/* Photo de la ferme en arrière-plan du bandeau d'accueil */
+.welcome{background:linear-gradient(to bottom,rgba(12,24,16,.62),rgba(12,24,16,.15) 55%,rgba(12,24,16,0)),url('accueil.jpg') 78% center/cover no-repeat;min-height:300px;align-items:flex-start;text-shadow:0 1px 8px rgba(0,0,0,.7)}
+.welcome:after,.welcome .sun{display:none}
+.welcome .muted,.welcome .eyebrow{color:#fff}
