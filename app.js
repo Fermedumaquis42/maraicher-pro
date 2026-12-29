@@ -264,6 +264,13 @@ function openForm(type,plotType,item){
     if(item){
       // Si le nom change, les cultures et travaux liés suivent
       if(type==='plot'&&data.name!==item.name)[...db.crops,...db.tasks].forEach(x=>{if(x.plot===item.name)x.plot=data.name;});
+      // Les travaux liés à la culture suivent son nouveau nom et sa parcelle
+      if(type==='crop')db.tasks.forEach(t=>{
+        if(t.crop?.trim()===item.name.trim()&&t.plot?.trim()===item.plot?.trim()){
+          t.crop=data.name;
+          if(data.plot)t.plot=data.plot;
+        }
+      });
       Object.assign(item,data);
       save();
       $('#entryDialog').close();
@@ -305,11 +312,11 @@ function openDetail(type,id){
       render();
     };
   }
-  if(type==='plots'){
+  if(type==='plots'||type==='crops'){
     $('#detailBody').insertAdjacentHTML('beforeend','<button class="primary-btn" id="editEntry" style="width:100%;margin-top:12px">Modifier</button>');
     $('#editEntry').onclick=()=>{
       $('#detailDialog').close();
-      openForm('plot',null,item);
+      openForm(type==='plots'?'plot':'crop',null,item);
     };
   }
   $('#detailDialog').showModal();
