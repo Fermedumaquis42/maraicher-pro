@@ -24,3 +24,20 @@ main{max-width:760px;margin:auto;padding:20px 17px}.welcome{background:var(--gre
 .welcome{background:linear-gradient(to bottom,rgba(12,24,16,.62),rgba(12,24,16,.15) 55%,rgba(12,24,16,0)),url('accueil.jpg') 78% center/cover no-repeat;min-height:300px;align-items:flex-start;text-shadow:0 1px 8px rgba(0,0,0,.7)}
 .welcome:after,.welcome .sun{display:none}
 .welcome .muted,.welcome .eyebrow{color:#fff}
+
+/* Boutons plus foncés */
+.primary-btn{background:#12301f;color:#fff}
+.secondary-btn{background:#35543f;color:#fff}
+.danger-btn{background:#8f2f22;color:#fff}
+.icon-btn{background:#244b35;color:#fff}
+.quick-card{background:#244b35;border-color:#244b35;color:#fff}
+.quick-card small{color:#d0dfd3}
+.text-btn{color:#12301f}
+.nav-item{color:#4d5a52}
+.nav-item.active{color:#12301f}
+#authBox button{background:#244b35;color:#fff}
+
+/* Menu du bas foncé */
+.nav-item{background:#244b35;color:#fff;border-radius:11px;flex:1;min-width:0;margin:0 2px;justify-content:center}
+.nav-item.active{background:#0d2417;color:#ffd27a}
+.nav-item span{color:inherit}
