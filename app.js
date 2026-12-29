@@ -62,6 +62,7 @@ console.error('Erreur chargement cloud :', JSON.stringify(error));
   if(cloudHasData){
     if(localStorage.getItem(SYNCED)==='1'||confirm('Des données existent dans le cloud. OK : les charger sur cet appareil. Annuler : remplacer le cloud par les données de cet appareil.')){
       db={
+        plan:cloudData.plan,
         plots:Array.isArray(cloudData.plots)?cloudData.plots:[],
         crops:Array.isArray(cloudData.crops)?cloudData.crops:[],
         tasks:Array.isArray(cloudData.tasks)?cloudData.tasks:[],
@@ -139,12 +140,36 @@ function shell(title,sub,content){
 
 function empty(msg){return `<div class="task-preview empty-state">${msg}</div>`}
 
+// Plan de culture des serres, repris du fichier PLAN_DE_CULTURE_2027
+const PLAN_BASE=[{"serre":"Tunnel 1","cols":["N-1","Culture 1","Culture 2","Culture 3","N+1"],"rows":[["1",[["COURGETTES","S34","S39"],["MACHES","S48","S02"],["POIVRONS","S12",""],["","",""],["","",""]]],["2",[["COURGETTES","S34","S39"],["MACHES","S48","S02"],["POIVRONS","S12",""],["","",""],["","",""]]],["3",[["","",""],["MACHES","S46","S50"],["AUBERGINES","S12",""],["","",""],["","",""]]],["4",[["","",""],["MACHES","S46","S50"],["AUBERGINES","S12",""],["","",""],["","",""]]]]},{"serre":"Tunnel 24","cols":["N-1","Culture 1","Culture 2","Culture 3","N+1","N+1"],"rows":[["1",[["CHX FLEUR","S41","S08"],["","",""],["HARICOTS","S14","S22"],["COURGETTES","S30",""],["","",""],["","",""]]],["2",[["CHX FLEUR","S41","S08"],["","",""],["HARICOTS","S14","S21"],["COURGETTES","S30",""],["","",""],["","",""]]],["3",[["CHX RAVE BLC","S41","S48"],["BETTERAVES","S04","S14"],["HARICOTS","S18","S26"],["BLETTES","S34",""],["","",""],["","",""]]],["4",[["CHX PAK CHOI","S41","S48"],["SALADES","S04","S12"],["RADIS","S16","S20"],["HARICOTS","S24",""],["","",""],["","",""]]],["5",[["EPINARDS","S41","S46"],["","",""],["CONCOMBRES","S16","S24"],["SALADES","S34",""],["","",""],["","",""]]],["6",[["EPINARDS","S41","S46"],["","",""],["CONCOMBRES","S16","S23"],["PET SAI","S34",""],["","",""],["","",""]]]]},{"serre":"Tunnel 18M","cols":["N-1","Culture 1","Culture 2","Culture 3","Culture 4","N+1"],"rows":[["1",[["MACHE","S46","S50"],["CAROTTES","S02","S18"],["","",""],["BROCOLIS","S32",""],["","",""],["","",""]]],["2",[["MACHE","S46","S50"],["CAROTTES","S02","S18"],["","",""],["BROCOLIS","S32",""],["","",""],["","",""]]],["3",[["MACHE","S44","S47"],["","",""],["MELON","S16","S27"],["CHX FLEUR","S32",""],["","",""],["","",""]]],["4",[["MACHE","S44","S48"],["SALADES","S08","S14"],["MELON","S16","S27"],["CHX FLEUR","S32",""],["","",""],["","",""]]],["5",[["SALADES","S40","S48"],["BLETTES","S02","S10"],["MELON","S18",""],["COURGETTES","S32",""],["","",""],["","",""]]],["6",[["BLETTES","S40","S46"],["","",""],["HARICOTS","S12","S20"],["COURGETTES","S32",""],["","",""],["","",""]]]]},{"serre":"Tunnel 21","cols":["N-1","Culture 1","Culture 2","Culture 3","Culture 4","N+1"],"rows":[["1",[["SALADES","S38","S45"],["CHX FLEUR","S04","S16"],["HARICOTS","S20","S28"],["EPINARDS","S38",""],["","",""],["","",""]]],["2",[["CHX PET SAI","S36","S44"],["CHX FLEUR","S04","S16"],["HARICOTS","S20","S28"],["EPINARDS","S38",""],["TOMATES","",""],["","",""]]],["3",[["BLETTES","S34","S39"],["BROCOLIS","S04","S16"],["RADIS","S20","S24"],["EPINARDS","S38",""],["","",""],["","",""]]],["4",[["MACHE","S44","S46"],["BROCOLIS","S04","S16"],["","S20",""],["EPINARDS","S38",""],["","",""],["","",""]]],["5",[["MACHE","S44","S46"],["CHX RAVE","S04","S16"],["SALADES","S18","S22"],["EPINARDS","S38",""],["","",""],["","",""]]],["6",[["OIGNONS BLANCS","S30","S42"],["NAVETS","S04","S12"],["SALADES","S14","S18"],["EPINARDS","S38",""],["","",""],["","",""]]]]},{"serre":"Tunnel 2","cols":["N-1","Culture 1","Culture 2","Culture 3","N+1","N+1"],"rows":[["1",[["","",""],["","",""],["","",""],["","",""],["","",""],["","",""]]],["2",[["","",""],["","",""],["","",""],["","",""],["","",""],["","",""]]],["3",[["","",""],["","",""],["","",""],["","",""],["","",""],["","",""]]],["4",[["","",""],["","",""],["","",""],["","",""],["","",""],["","",""]]]]},{"serre":"Tunnel 25","cols":["N-1","Culture 1","Culture 2","Culture 3","Culture 4"],"rows":[["1",[["","",""],["PDT","S04","S16"],["SALADES","S20","S24"],["","",""],["","",""]]],["2",[["","",""],["PDT","S04","S18"],["CHX RAVE","S18","S26"],["","",""],["","",""]]],["3",[["","",""],["PDT","S04","S18"],["","",""],["","",""],["","",""]]],["4",[["","",""],["FENOUIL","S08","S18"],["HARICOTS","S28","S36"],["","",""],["","",""]]],["5",[["","",""],["AIL","S49","S24"],["HARICOTS","S28","S36"],["","",""],["","",""]]],["6",[["","",""],["POIS","S01","S18"],["","S24",""],["","",""],["","",""]]],["7",[["","",""],["POIS","S01","S18"],["","S24",""],["","",""],["","",""]]]]},{"serre":"Tunnel 3","cols":["N-1","Culture 1","Culture 2","Culture 3","N+1"],"rows":[["1",[["FLAMENCO","S34","S46"],["MACHES","S04",""],["COURGETTES","S12",""],["","",""],["","",""]]],["2",[["FLAMENCO","S34","S46"],["MACHES","S04",""],["COURGETTES","S12",""],["","",""],["","",""]]],["3",[["BELSTAR","S34","S46"],["MACHES","S06",""],["COURGETTES","S12",""],["","",""],["","",""]]],["4",[["BELSTAR","S34","S46"],["MACHES","S06",""],["COURGETTES","S12",""],["","",""],["","",""]]]]},{"serre":"Tunnel 26","cols":["N-1","Culture 1","Culture 2","Culture 3"],"rows":[["1",[["EPINARDS","S38",""],["TOMATES","S12",""],["CAROTTES","S40",""],["","",""]]],["2",[["EPINARDS","S38",""],["TOMATES","S12",""],["CAROTTES","S40",""],["","",""]]],["3",[["EPINARDS","S38",""],["TOMATES","S12",""],["RADIS BLANC","S40",""],["","",""]]],["4",[["EPINARDS","S38",""],["TOMATES","S12",""],["AIL","S44",""],["","",""]]],["5",[["EPINARDS","S38",""],["TOMATES","S12",""],["AIL","S44",""],["","",""]]],["6",[["EPINARDS","S38",""],["TOMATES","S12",""],["POIS","S44",""],["","",""]]],["7",[["EPINARDS","S38",""],["TOMATES","S12",""],["POIS","S44",""],["","",""]]]]}];
+
+function renderPlan(){
+  const plan=db.plan||PLAN_BASE;
+  const cell='border:1px solid #dfe6de;padding:6px 8px;white-space:nowrap;';
+  shell('Plan de culture','Serres 2027. Faites glisser le tableau vers la droite ; touchez une case pour la modifier.',
+    plan.map((s,i)=>`<div class="section"><h2>${esc(s.serre)}</h2><div style="overflow-x:auto;background:#fff"><table style="border-collapse:collapse;font-size:11px">
+<tr style="background:#eef4e9"><th rowspan="2" style="${cell}position:sticky;left:0;background:#eef4e9">Planche</th>${s.cols.map(c=>`<th colspan="3" style="${cell}">${esc(c)}</th>`).join('')}</tr>
+<tr style="background:#eef4e9">${s.cols.map(()=>`<th style="${cell}">Culture</th><th style="${cell}">Semis / plant</th><th style="${cell}">Récolte</th>`).join('')}</tr>
+${s.rows.map(([p,groups],j)=>`<tr><th style="${cell}position:sticky;left:0;background:#fff">${esc(p)}</th>${groups.map((g,k)=>g.map((x,n)=>`<td data-cell="${i},${j},${k},${n}" style="${cell}min-width:${n?48:96}px;cursor:pointer;${n?'':'font-weight:700;'}">${esc(x)}</td>`).join('')).join('')}</tr>`).join('')}
+</table></div></div>`).join(''));
+  document.querySelectorAll('[data-cell]').forEach(td=>td.onclick=()=>{
+    const [i,j,k,n]=td.dataset.cell.split(',').map(Number);
+    const value=prompt(['Culture','Semaine de semis / plantation','Semaine de récolte'][n],td.textContent);
+    if(value===null)return;
+    db.plan=db.plan||JSON.parse(JSON.stringify(PLAN_BASE));
+    db.plan[i].rows[j][1][k][n]=value.trim();
+    td.textContent=value.trim();
+    save();
+  });
+}
+
 function render(){
   if(currentTab==='home'){renderHome();return;}
   if(currentTab==='plots')renderPlots();
   if(currentTab==='crops')renderCrops();
   if(currentTab==='tasks')renderTasks();
   if(currentTab==='advisor')renderAdvisor();
+  if(currentTab==='plan')renderPlan();
 }
 
 function renderHome(){
@@ -341,6 +366,7 @@ $('#importFile').onchange=async e=>{
     if(!data||!Array.isArray(data.plots))throw new Error();
     if(!confirm('Importer les données ? Cela remplacera les données actuelles de cet appareil.'))return;
     db={
+      plan:data.plan,
       plots:data.plots,
       crops:Array.isArray(data.crops)?data.crops:[],
       tasks:Array.isArray(data.tasks)?data.tasks:[],
