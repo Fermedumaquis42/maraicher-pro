@@ -185,7 +185,7 @@ function openPlanCell(i,j,k){
 }
 
 function render(){
-  $('main').style.maxWidth=currentTab==='plan'?'none':'';
+  $('main').style.maxWidth=currentTab==='plan'||currentTab==='plots'?'none':'';
   if(currentTab==='home'){renderHome();return;}
   if(currentTab==='plots')renderPlots();
   if(currentTab==='crops')renderCrops();
@@ -223,15 +223,37 @@ function plotSection(title,list,vide){
   return `<div class="section"><div class="section-heading"><h2>${title}</h2><small>${list.length} · ${totalSurface(list)}</small></div>${list.map(p=>card(p.name,p.area||'Surface non renseignée',p.type,p.id)).join('')||empty(vide)}</div>`;
 }
 
+// Emplacements [x, y, largeur, hauteur], d'après le plan des jardins 2027
+const CARTE={'Jardin 6':[130,10,90,140],'Jardin 7':[320,60,82,140],'Jardin 8':[408,60,82,140],'Jardin 9':[496,60,82,140],'Jardin 10':[584,60,82,140],'Jardin 11':[672,60,82,140],'Jardin 12':[760,60,82,140],
+'Jardin 1':[10,240,82,150],'Serre 1':[100,240,34,150],'Serre 2':[138,240,56,150],'Serre 3':[198,255,56,135],'Serre 4':[268,240,56,150],'Serre 5':[328,240,34,150],'Serre 6':[366,240,56,150],'Serre 7':[426,240,34,150],'Serre 8':[464,240,56,150],
+'Jardin 2':[532,240,82,150],'Jardin 3':[620,240,82,150],'Jardin 4':[708,240,82,150],'Jardin 5':[796,240,82,150]};
+
+function bloc(p){
+  const [x,y,w,h]=CARTE[p.pos],serre=ABRIS.includes(p.type),cx=x+w/2,cy=y+h/2;
+  const nom=w<50?p.name.replace(/^Serre /,'S'):p.name;
+  const aire=surface(p)?surface(p).toLocaleString('fr-FR')+' m²':'';
+  return `<g data-id="${p.id}" style="cursor:pointer"><title>${esc(p.name)} ${esc(aire)}</title>
+<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${serre?w/3:8}" fill="${serre?'url(#verre)':'url(#terre)'}" stroke="${serre?'#c9902a':'#8a5a3b'}" stroke-width="1.5"/>
+<text x="${cx}" y="${cy-4}" text-anchor="middle" font-size="${w<50?11:13}" font-weight="700" fill="#2c2416">${esc(nom)}</text>
+<text x="${cx}" y="${cy+13}" text-anchor="middle" font-size="${w<50?8:11}" fill="#4d3f2a">${esc(aire)}</text></g>`;
+}
+
 function renderPlots(){
+  db.plots.forEach(p=>{if(!p.pos&&CARTE[p.name.trim()])p.pos=p.name.trim();});
+  const places=db.plots.filter(p=>CARTE[p.pos]);
+  const autres=db.plots.filter(p=>!CARTE[p.pos]);
   const abris=db.plots.filter(p=>ABRIS.includes(p.type));
   const champ=db.plots.filter(p=>p.type==='Plein champ');
-  const autres=db.plots.filter(p=>!ABRIS.includes(p.type)&&p.type!=='Plein champ');
-  shell('Mes parcelles','Serres et plein champ, chacun de son côté.',
-    `<button class="primary-btn add-btn" id="addSerre">＋ Ajouter une serre ou un abri</button><button class="secondary-btn add-btn" id="addChamp">＋ Ajouter une parcelle de plein champ</button>`
-    +plotSection('🏡 Serres et abris',abris,'Aucune serre enregistrée.')
-    +plotSection('🌾 Plein champ',champ,'Aucune parcelle de plein champ.')
-    +(autres.length?plotSection('Autres',autres,''):''));
+  shell('Plan des jardins',`🏡 Serres : ${totalSurface(abris)} · 🌾 Plein champ : ${totalSurface(champ)}. Touchez un emplacement pour le modifier.`,
+    `<div style="overflow-x:auto;border-radius:18px"><svg id="carte" viewBox="0 0 890 400" style="display:block;width:100%;min-width:700px;background:#e4efd9">
+<defs><linearGradient id="verre" x1="0" x2="1"><stop offset="0" stop-color="#f7b733"/><stop offset=".5" stop-color="#ffe29a"/><stop offset="1" stop-color="#f7b733"/></linearGradient>
+<pattern id="terre" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#ecc19c"/><rect width="4" height="12" fill="#e2ad83"/></pattern></defs>
+<rect x="0" y="212" width="890" height="16" fill="#d8ccb4"/>
+<rect x="235" y="60" width="42" height="36" rx="10" fill="#5aa9dd"/><rect x="180" y="158" width="96" height="48" rx="8" fill="#5f9e5a"/>
+${places.map(bloc).join('')}</svg></div>
+<button class="primary-btn add-btn" id="addSerre" style="margin-top:15px">＋ Ajouter une serre ou un abri</button><button class="secondary-btn add-btn" id="addChamp">＋ Ajouter une parcelle de plein champ</button>`
+    +(autres.length?`<div class="section"><h2>Hors plan</h2>${autres.map(p=>card(p.name,p.area||'Surface non renseignée',p.type,p.id)).join('')}</div>`:''));
+  document.querySelectorAll('#carte [data-id]').forEach(g=>g.onclick=()=>openDetail('plots',g.dataset.id));
   $('#addSerre').onclick=()=>openForm('plot','Serre');
   $('#addChamp').onclick=()=>openForm('plot','Plein champ');
   bindCards('plots');
@@ -340,7 +362,7 @@ function openDetail(type,id){
   detailRef={type,id};
   $('#detailTitle').textContent=item.name||item.title;
   const labels={name:'Nom',title:'Intervention',type:'Type',area:'Surface',variety:'Variété',plot:'Parcelle',stage:'Stade',sow:'Semis',plant:'Plantation',date:'Date prévue',crop:'Culture',notes:'Notes',done:'Statut'};
-  $('#detailBody').innerHTML=Object.entries(item).filter(([k])=>k!=='id').map(([k,v])=>`<div class="detail-line"><span>${labels[k]||k}</span>${esc(k==='done'?(v?'Terminée':'À faire'):v||'Non renseigné')}</div>`).join('');
+  $('#detailBody').innerHTML=Object.entries(item).filter(([k])=>k!=='id'&&k!=='pos').map(([k,v])=>`<div class="detail-line"><span>${labels[k]||k}</span>${esc(k==='done'?(v?'Terminée':'À faire'):v||'Non renseigné')}</div>`).join('');
   $('#deleteEntry').style.display='inline-block';
   $('#deleteEntry').onclick=()=>{
     if(confirm('Supprimer cet élément ?')){
