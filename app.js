@@ -236,10 +236,10 @@ const fields={
   task:[['title','Intervention','select',['Faux semis','Préparation du sol','Semis','Plantation','Désherbage manuel','Désherbage mécanique','Taille','Ébourgeonnage','Effeuillage','Palissage','Irrigation','Fertilisation','Surveillance maladies / ravageurs','Récolte','Autre']],['date','Date prévue','date'],['type','Précision','text','Ex. : 1er passage, côté nord…'],['crop','Culture concernée','select',()=>['Non précisé',...db.crops.map(c=>c.name)]],['plot','Parcelle','select',()=>db.plots.map(p=>p.name)],['notes','Consignes / observations','textarea','Conditions, matériel, résultat…']]
 };
 
-function openForm(type,plotType){
+function openForm(type,plotType,item){
   const title={plot:'Nouvelle parcelle',crop:'Nouvelle culture',task:'Nouvelle intervention'}[type];
-  $('#formTitle').textContent=title;
-  $('#formEyebrow').textContent='AJOUTER';
+  $('#formTitle').textContent=item?item.name:title;
+  $('#formEyebrow').textContent=item?'MODIFIER':'AJOUTER';
   $('#formFields').innerHTML=fields[type].map(f=>{
     let [key,label,kind,extra]=f;
     let input='';
@@ -254,10 +254,22 @@ function openForm(type,plotType){
     return `<div class="field"><label>${label}</label>${input}</div>`;
   }).join('');
   if(plotType)$('#formFields [name="type"]').value=plotType;
+  if(item)fields[type].forEach(([key])=>{$(`#formFields [name="${key}"]`).value=item[key]||'';});
   $('#entryDialog').showModal();
   $('#entryForm').onsubmit=e=>{
     e.preventDefault();
+    // La croix ferme la fenêtre sans rien enregistrer
+    if(e.submitter?.value==='cancel'){$('#entryDialog').close();return;}
     let data=Object.fromEntries(new FormData(e.target).entries());
+    if(item){
+      // Si le nom change, les cultures et travaux liés suivent
+      if(type==='plot'&&data.name!==item.name)[...db.crops,...db.tasks].forEach(x=>{if(x.plot===item.name)x.plot=data.name;});
+      Object.assign(item,data);
+      save();
+      $('#entryDialog').close();
+      render();
+      return;
+    }
     data.id=crypto.randomUUID();
     if(type==='task')data.done=false;
     db[type==='plot'?'plots':type==='crop'?'crops':'tasks'].push(data);
@@ -291,6 +303,13 @@ function openDetail(type,id){
       save();
       $('#detailDialog').close();
       render();
+    };
+  }
+  if(type==='plots'){
+    $('#detailBody').insertAdjacentHTML('beforeend','<button class="primary-btn" id="editEntry" style="width:100%;margin-top:12px">Modifier</button>');
+    $('#editEntry').onclick=()=>{
+      $('#detailDialog').close();
+      openForm('plot',null,item);
     };
   }
   $('#detailDialog').showModal();
