@@ -260,7 +260,7 @@ ${places.map(bloc).join('')}</svg></div>
 }
 
 function renderCrops(){
-  shell('Mes cultures','Enregistre les espèces, variétés et dates clés.',`<button class="primary-btn add-btn" id="addCrop">＋ Ajouter une culture</button><div id="items">${db.crops.map(c=>card(c.name,`${c.variety||'Variété à préciser'} · ${c.plot||'Parcelle à préciser'}`,c.stage||'À renseigner',c.id)).join('')||empty('Aucune culture enregistrée. Tu pourras compléter cette partie quand tu le souhaites.')}</div>`);
+  shell('Mes cultures','Enregistre les espèces, variétés et dates clés.',`<button class="primary-btn add-btn" id="addCrop">＋ Ajouter une culture</button><div id="items">${[...db.crops].sort((a,b)=>a.name.trim().localeCompare(b.name.trim(),'fr',{sensitivity:'base'})).map(c=>card(c.name,`${c.variety||'Variété à préciser'} · ${c.plot||'Parcelle à préciser'}`,c.stage||'À renseigner',c.id)).join('')||empty('Aucune culture enregistrée. Tu pourras compléter cette partie quand tu le souhaites.')}</div>`);
   $('#addCrop').onclick=()=>openForm('crop');
   bindCards('crops');
 }
@@ -324,7 +324,8 @@ function openForm(type,plotType,item){
     return `<div class="field"><label>${label}</label>${input}</div>`;
   }).join('');
   if(plotType)$('#formFields [name="type"]').value=plotType;
-  if(item)fields[type].forEach(([key])=>{$(`#formFields [name="${key}"]`).value=item[key]||'';});
+  if(type==='crop'&&item&&plantsRecus(item))$('#formFields [name="sow"]').closest('.field').remove();
+  if(item)fields[type].forEach(([key])=>{const champ=$(`#formFields [name="${key}"]`);if(champ)champ.value=item[key]||'';});
   $('#entryDialog').showModal();
   $('#entryForm').onsubmit=e=>{
     e.preventDefault();
@@ -356,13 +357,15 @@ function openForm(type,plotType,item){
   };
 }
 
+const plantsRecus=c=>/livraison plants/i.test(c.notes||'');
+
 function openDetail(type,id){
   let key=type,item=db[key].find(x=>x.id===id);
   if(!item)return;
   detailRef={type,id};
   $('#detailTitle').textContent=item.name||item.title;
   const labels={name:'Nom',title:'Intervention',type:'Type',area:'Surface',variety:'Variété',plot:'Parcelle',stage:'Stade',sow:'Semis',plant:'Plantation',date:'Date prévue',crop:'Culture',notes:'Notes',done:'Statut'};
-  $('#detailBody').innerHTML=Object.entries(item).filter(([k])=>k!=='id'&&k!=='pos').map(([k,v])=>`<div class="detail-line"><span>${labels[k]||k}</span>${esc(k==='done'?(v?'Terminée':'À faire'):v||'Non renseigné')}</div>`).join('');
+  $('#detailBody').innerHTML=Object.entries(item).filter(([k])=>k!=='id'&&k!=='pos'&&!(k==='sow'&&plantsRecus(item))).map(([k,v])=>`<div class="detail-line"><span>${labels[k]||k}</span>${esc(k==='done'?(v?'Terminée':'À faire'):v||'Non renseigné')}</div>`).join('');
   $('#deleteEntry').style.display='inline-block';
   $('#deleteEntry').onclick=()=>{
     if(confirm('Supprimer cet élément ?')){
