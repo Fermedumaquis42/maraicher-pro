@@ -282,7 +282,16 @@ function taskCards(){
 }
 
 function renderAdvisor(){
-  shell('Mon conseiller technique','Un espace pour préparer tes questions et centraliser les observations.',`<div class="notice">Le module de conseil personnalisé est prévu, mais il n’est pas encore connecté à un moteur IA. Les recommandations agronomiques ne seront activées qu’après connexion et ajout des données de ton exploitation.</div><div class="advisor-box"><h3>Préparer une question</h3><p>Note une observation ou une question technique. Tu pourras la reprendre lorsque le conseiller IA sera connecté.</p><textarea id="question" placeholder="Ex. : mes tomates commencent à pousser, quand prévoir le premier effeuillage ?"></textarea><button class="primary-btn add-btn" style="margin-top:10px" id="saveQuestion">Enregistrer ma question</button></div><div class="section"><h2 style="font:800 18px Manrope">Mes notes</h2><div id="notesList">${db.notes.map(n=>`<div class="list-card"><div><b>${esc(n.text)}</b><small>${new Date(n.date).toLocaleDateString('fr-FR')}</small></div></div>`).join('')||empty('Tes notes apparaîtront ici.')}</div></div>`);
+  shell('Mon conseiller technique','Un espace pour préparer tes questions et centraliser les observations.',`<div class="notice">Le bouton ouvre ChatGPT avec votre compte. Votre question et la liste de vos cultures lui sont transmises. Ses réponses peuvent contenir des erreurs : vérifiez surtout les traitements.</div><div class="advisor-box"><h3>Poser une question à ChatGPT</h3><textarea id="question" placeholder="Ex. : quand faire le premier effeuillage des tomates ?"></textarea><button class="primary-btn add-btn" style="margin-top:10px" id="askAI">Demander à ChatGPT</button><p id="answer" style="font-size:13px"></p><button class="secondary-btn add-btn" id="saveQuestion">Enregistrer dans mes notes</button></div><div class="section"><h2 style="font:800 18px Manrope">Mes notes</h2><div id="notesList">${db.notes.map(n=>`<div class="list-card"><div><b>${esc(n.text)}</b><small>${new Date(n.date).toLocaleDateString('fr-FR')}</small></div></div>`).join('')||empty('Tes notes apparaîtront ici.')}</div></div>`);
+  $('#askAI').onclick=()=>{
+    const question=$('#question').value.trim();
+    if(!question)return;
+    const cultures=db.crops.map(c=>[c.name.trim(),c.variety,c.plot].filter(Boolean).join(' / ')).join('; ');
+    const texte='Tu es conseiller en maraîchage biologique en France. Réponds de façon concrète et brève.\nMes cultures : '+cultures.slice(0,1500)+'\nMa question : '+question.slice(0,1000);
+    navigator.clipboard?.writeText(texte).catch(()=>{});
+    window.open('https://chatgpt.com/?q='+encodeURIComponent(texte),'_blank','noopener');
+    $('#answer').textContent='Si la question n’apparaît pas dans ChatGPT, collez-la : elle a été copiée.';
+  };
   $('#saveQuestion').onclick=()=>{
     let v=$('#question').value.trim();
     if(!v)return;
