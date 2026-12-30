@@ -195,6 +195,7 @@ function render(){
 }
 
 function renderHome(){
+  queueMicrotask(afficherMeteo);
   $('main').style.maxWidth='';
   $('main').innerHTML=homeMarkup;
   const upcoming=db.tasks.filter(t=>!t.done).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).slice(0,3);
@@ -448,3 +449,35 @@ renderHome();
 supabaseClient.auth.getSession().then(({data})=>{
   if(data.session) connect(data.session.user);
 });
+
+// Widget météo : position de l'appareil, prévisions MET Norway
+let meteoHTML='';
+function afficherMeteo(){
+  const box=document.querySelector('#meteo');
+  if(box&&meteoHTML)box.innerHTML=meteoHTML;
+}
+function chargerMeteo(lat,lon,lieu){
+  fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`)
+    .then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
+    .then(d=>{
+      const jours={};let couvert=0;
+      d.properties.timeseries.forEach(t=>{
+        const quand=new Date(t.time),cle=quand.toDateString();
+        const j=jours[cle]||(jours[cle]={quand,temps:[],pluie:0,vent:0});
+        j.temps.push(t.data.instant.details.air_temperature);
+        j.vent=Math.max(j.vent,t.data.instant.details.wind_speed*3.6);
+        const h=t.data.next_1_hours?1:6,p=t.data['next_'+h+'_hours'];
+        if(p&&quand.getTime()>=couvert){j.pluie+=p.details.precipitation_amount||0;couvert=quand.getTime()+h*3600000;}
+      });
+      meteoHTML=`<strong>⛅ Météo · ${lieu}</strong><div style="display:flex;gap:6px;margin-top:10px;text-align:center">`
+        +Object.values(jours).slice(0,4).map(j=>{
+          const mini=Math.round(Math.min(...j.temps)),maxi=Math.round(Math.max(...j.temps));
+          return `<div style="flex:1;background:rgba(255,255,255,.1);border-radius:10px;padding:8px 2px">${j.quand.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'})}<br><b style="font-size:15px">${mini}° / ${maxi}°</b><br>💧 ${j.pluie.toFixed(1)} mm<br>💨 ${Math.round(j.vent)} km/h${mini<=2?'<br><b style="color:#ffd27a">❄ gel ?</b>':''}</div>`;
+        }).join('')+'</div><div style="margin-top:8px;font-size:11px">Données MET Norway · <a href="https://www.pleinchamp.com/" target="_blank" rel="noopener" style="color:#ffd27a">Voir Pleinchamp</a></div>';
+      afficherMeteo();
+    })
+    .catch(()=>{const box=document.querySelector('#meteo');if(box)box.textContent='Météo indisponible pour le moment.';});
+}
+const meteoSecours=()=>chargerMeteo(45.86,4.33,'Montchal (position non autorisée)');
+if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>chargerMeteo(p.coords.latitude,p.coords.longitude,'ma position'),meteoSecours,{timeout:10000,maximumAge:3600000});
+else meteoSecours();
