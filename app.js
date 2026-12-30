@@ -276,6 +276,20 @@ function lundiDe(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x
 function numeroSemaine(d){const j=new Date(d);j.setDate(j.getDate()+3);const p=new Date(j.getFullYear(),0,4);return 1+Math.round((j-lundiDe(p))/604800000-3/7);}
 function decale(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
 
+// Emoji résumant la journée (prévisions MET Norway, environ 9 jours)
+const meteoEmoji={};
+function emojiMeteo(code){
+  if(/thunder/.test(code))return '⛈️';
+  if(/snow|sleet/.test(code))return '🌨️';
+  if(/rain/.test(code))return /showers/.test(code)?'🌦️':'🌧️';
+  if(/fog/.test(code))return '🌫️';
+  if(/^cloudy/.test(code))return '☁️';
+  if(/partlycloudy/.test(code))return '⛅';
+  if(/fair/.test(code))return '🌤️';
+  if(/clearsky/.test(code))return '☀️';
+  return '';
+}
+
 function renderAgenda(){
   if(!semaine){
     const auj=isoJour(new Date());
@@ -287,7 +301,7 @@ function renderAgenda(){
     const iso=isoJour(d),duJour=db.tasks.filter(t=>t.date===iso);
     const livraisons=duJour.filter(estLivraison).map(t=>`<div data-task="${t.id}" style="background:#ffe9b8;border-radius:10px;padding:8px;margin-top:8px;font-size:12px;cursor:pointer">🚚 <b>Livraison Cellier</b><br>${esc((t.crop||'').replace('Plants (plateaux) : ',''))}</div>`).join('');
     const travaux=duJour.filter(t=>!estLivraison(t)).map(t=>`<div data-task="${t.id}" style="background:#eef4e9;border-left:4px solid #244b35;border-radius:8px;padding:8px;margin-top:8px;font-size:12px;cursor:pointer;${t.done?'opacity:.5;text-decoration:line-through':''}"><b>${esc(t.title)} · ${esc(t.crop||'')}</b><br>${esc([t.plot,(t.type||'').replace(/^S\d+ · /,'')].filter(Boolean).join(' · '))}</div>`).join('');
-    return `<div style="background:#fff;border:1px solid #dfe6de;border-radius:14px;padding:10px;min-width:0"><div style="display:flex;justify-content:space-between;align-items:center"><b style="text-transform:capitalize">${d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'short'})}</b><button data-add="${iso}" class="icon-btn" style="width:30px;height:30px" aria-label="Ajouter">＋</button></div>${livraisons}${travaux}${livraisons||travaux?'':'<div style="font-size:12px;color:#8a958e;margin-top:8px">Rien de prévu</div>'}</div>`;
+    return `<div style="background:#fff;border:1px solid #dfe6de;border-radius:14px;padding:10px;min-width:0"><div style="display:flex;justify-content:space-between;align-items:center"><b style="text-transform:capitalize">${d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'short'})} <span style="text-transform:none;font-size:20px" title="Météo prévue">${meteoEmoji[iso]||''}</span></b><button data-add="${iso}" class="icon-btn" style="width:30px;height:30px" aria-label="Ajouter">＋</button></div>${livraisons}${travaux}${livraisons||travaux?'':'<div style="font-size:12px;color:#8a958e;margin-top:8px">Rien de prévu</div>'}</div>`;
   }).join('');
   const sansDate=db.tasks.filter(t=>!t.date&&!t.done);
   shell('Agenda',`Semaine ${numeroSemaine(semaine)} · du ${semaine.toLocaleDateString('fr-FR')} au ${jours[6].toLocaleDateString('fr-FR')}`,
@@ -494,6 +508,13 @@ function chargerMeteo(lat,lon,lieu){
   fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`)
     .then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
     .then(d=>{
+      // un emoji par jour : la prévision la plus proche du début de journée (6 h à 12 h)
+      d.properties.timeseries.forEach(t=>{
+        const q=new Date(t.time),p=t.data.next_12_hours||t.data.next_6_hours;
+        const cle=isoJour(q);
+        if(p&&!meteoEmoji[cle]&&(q.getHours()>=6||cle===isoJour(new Date())))meteoEmoji[cle]=emojiMeteo(p.summary.symbol_code);
+      });
+      if(currentTab==='agenda')renderAgenda();
       const jours={};let couvert=0;
       d.properties.timeseries.forEach(t=>{
         const quand=new Date(t.time),cle=quand.toDateString();
