@@ -202,9 +202,6 @@ function renderHome(){
   $('main').innerHTML=homeMarkup;
   const upcoming=db.tasks.filter(t=>!t.done&&!estLivraison(t)).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).slice(0,3);
   $('#todayTasks').innerHTML=upcoming.length?upcoming.map(t=>`<div class="list-card" data-open="tasks" data-id="${t.id}"><div><b>${esc(t.title)}</b><small>${esc(t.crop||'Culture à préciser')} · ${esc(t.plot||'Parcelle à préciser')}</small></div><span class="task-date">${t.date?new Date(t.date+'T12:00:00').toLocaleDateString('fr-FR',{day:'2-digit',month:'short'}):'À dater'}</span></div>`).join(''):'Aucun travail planifié pour le moment.<br>Ajoute tes premières interventions.';
-  $('#greenhouseArea').textContent=totalSurface(db.plots.filter(p=>ABRIS.includes(p.type)));
-  $('#fieldArea').textContent=totalSurface(db.plots.filter(p=>p.type==='Plein champ'));
-  $('#taskCount').textContent=db.tasks.filter(t=>!t.done&&!estLivraison(t)).length;
   document.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>{
     setTab(el.dataset.open);
     openDetail('tasks',el.dataset.id);
@@ -277,20 +274,6 @@ function lundiDe(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x
 function numeroSemaine(d){const j=new Date(d);j.setDate(j.getDate()+3);const p=new Date(j.getFullYear(),0,4);return 1+Math.round((j-lundiDe(p))/604800000-3/7);}
 function decale(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
 
-// Emoji résumant la journée (prévisions MET Norway, environ 9 jours)
-const meteoEmoji={};
-function emojiMeteo(code){
-  if(/thunder/.test(code))return '⛈️';
-  if(/snow|sleet/.test(code))return '🌨️';
-  if(/rain/.test(code))return /showers/.test(code)?'🌦️':'🌧️';
-  if(/fog/.test(code))return '🌫️';
-  if(/^cloudy/.test(code))return '☁️';
-  if(/partlycloudy/.test(code))return '⛅';
-  if(/fair/.test(code))return '🌤️';
-  if(/clearsky/.test(code))return '☀️';
-  return '';
-}
-
 // Aperçu de la semaine en cours sur l'accueil
 function apercuSemaine(){
   const box=document.querySelector('#apercuSemaine');
@@ -300,7 +283,7 @@ function apercuSemaine(){
     +[0,1,2,3,4,5,6].map(n=>{
       const d=decale(lundi,n),iso=isoJour(d),liste=db.tasks.filter(t=>t.date===iso&&!t.done);
       const livraison=liste.some(estLivraison),nb=liste.filter(t=>!estLivraison(t)).length;
-      return `<div style="background:${iso===auj?'#ffd27a':'rgba(10,30,20,.65)'};color:${iso===auj?'#12301f':'#fff'};text-shadow:none;border-radius:9px;padding:5px 1px;text-align:center;font-size:11px;min-height:78px">${d.toLocaleDateString('fr-FR',{weekday:'short'})}<br><b>${d.getDate()}</b><br>${meteoEmoji[iso]||'·'}<br>${livraison?'🚚':''}${nb?`<b>${nb}</b>✓`:''}</div>`;
+      return `<div style="background:${iso===auj?'#ffd27a':'rgba(10,30,20,.65)'};color:${iso===auj?'#12301f':'#fff'};text-shadow:none;border-radius:9px;padding:5px 1px;text-align:center;font-size:11px;min-height:78px">${d.toLocaleDateString('fr-FR',{weekday:'short'})}<br><b>${d.getDate()}</b><br>${livraison?'🚚':''}${nb?`<b>${nb}</b>✓`:''}</div>`;
     }).join('')+'</div>';
   box.onclick=()=>{semaine=lundiDe(new Date());document.querySelector('.bottom-nav [data-tab="agenda"]').click();};
 }
@@ -316,7 +299,7 @@ function renderAgenda(){
     const iso=isoJour(d),duJour=db.tasks.filter(t=>t.date===iso);
     const livraisons=duJour.filter(estLivraison).map(t=>`<div data-task="${t.id}" style="background:#ffe9b8;border-radius:10px;padding:8px;margin-top:8px;font-size:12px;cursor:pointer">🚚 <b>Livraison Cellier</b><br>${esc((t.crop||'').replace('Plants (plateaux) : ',''))}</div>`).join('');
     const travaux=duJour.filter(t=>!estLivraison(t)).map(t=>`<div data-task="${t.id}" style="background:#eef4e9;border-left:4px solid #244b35;border-radius:8px;padding:8px;margin-top:8px;font-size:12px;cursor:pointer;${t.done?'opacity:.5;text-decoration:line-through':''}"><b>${esc(t.title)} · ${esc(t.crop||'')}</b><br>${esc([t.plot,(t.type||'').replace(/^S\d+ · /,'')].filter(Boolean).join(' · '))}</div>`).join('');
-    return `<div style="background:#fff;border:1px solid #dfe6de;border-radius:14px;padding:10px;min-width:0"><div style="display:flex;justify-content:space-between;align-items:center"><b style="text-transform:capitalize">${d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'short'})} <span style="text-transform:none;font-size:20px" title="Météo prévue">${meteoEmoji[iso]||''}</span></b><button data-add="${iso}" class="icon-btn" style="width:30px;height:30px" aria-label="Ajouter">＋</button></div>${livraisons}${travaux}${livraisons||travaux?'':'<div style="font-size:12px;color:#8a958e;margin-top:8px">Rien de prévu</div>'}</div>`;
+    return `<div style="background:#fff;border:1px solid #dfe6de;border-radius:14px;padding:10px;min-width:0"><div style="display:flex;justify-content:space-between;align-items:center"><b style="text-transform:capitalize">${d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'short'})}</b><button data-add="${iso}" class="icon-btn" style="width:30px;height:30px" aria-label="Ajouter">＋</button></div>${livraisons}${travaux}${livraisons||travaux?'':'<div style="font-size:12px;color:#8a958e;margin-top:8px">Rien de prévu</div>'}</div>`;
   }).join('');
   const sansDate=db.tasks.filter(t=>!t.date&&!t.done);
   shell('Agenda',`Semaine ${numeroSemaine(semaine)} · du ${semaine.toLocaleDateString('fr-FR')} au ${jours[6].toLocaleDateString('fr-FR')}`,
@@ -513,43 +496,19 @@ supabaseClient.auth.getSession().then(({data})=>{
   if(data.session) connect(data.session.user);
 });
 
-// Widget météo : position de l'appareil, prévisions MET Norway
-let meteoHTML='';
+// Widget officiel Météo-France de la commune où se trouve l'appareil
+let meteoCommune=null;
 function afficherMeteo(){
   const box=document.querySelector('#meteo');
-  if(box&&meteoHTML)box.innerHTML=meteoHTML;
+  if(!box||!meteoCommune||box.querySelector('iframe'))return;
+  box.innerHTML=`<iframe title="Prévisions Météo-France" src="https://meteofrance.com/widget/prevision/${meteoCommune}0" style="width:100%;max-width:320px;height:320px;border:0"></iframe>`;
 }
-function chargerMeteo(lat,lon,lieu){
-  fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`)
-    .then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
-    .then(d=>{
-      // un emoji par jour : la prévision la plus proche du début de journée (6 h à 12 h)
-      d.properties.timeseries.forEach(t=>{
-        const q=new Date(t.time),p=t.data.next_12_hours||t.data.next_6_hours;
-        const cle=isoJour(q);
-        if(p&&!meteoEmoji[cle]&&(q.getHours()>=6||cle===isoJour(new Date())))meteoEmoji[cle]=emojiMeteo(p.summary.symbol_code);
-      });
-      if(currentTab==='agenda')renderAgenda();
-      apercuSemaine();
-      const jours={};let couvert=0;
-      d.properties.timeseries.forEach(t=>{
-        const quand=new Date(t.time),cle=quand.toDateString();
-        const j=jours[cle]||(jours[cle]={quand,temps:[],pluie:0,vent:0});
-        j.temps.push(t.data.instant.details.air_temperature);
-        j.vent=Math.max(j.vent,t.data.instant.details.wind_speed*3.6);
-        const h=t.data.next_1_hours?1:6,p=t.data['next_'+h+'_hours'];
-        if(p&&quand.getTime()>=couvert){j.pluie+=p.details.precipitation_amount||0;couvert=quand.getTime()+h*3600000;}
-      });
-      meteoHTML=`<strong>⛅ Météo · ${lieu}</strong><div style="display:flex;gap:6px;margin-top:10px;text-align:center">`
-        +Object.values(jours).slice(0,4).map(j=>{
-          const mini=Math.round(Math.min(...j.temps)),maxi=Math.round(Math.max(...j.temps));
-          return `<div style="flex:1;background:rgba(255,255,255,.1);border-radius:10px;padding:8px 2px">${j.quand.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'})}<br><b style="font-size:15px">${mini}° / ${maxi}°</b><br>💧 ${j.pluie.toFixed(1)} mm<br>💨 ${Math.round(j.vent)} km/h${mini<=2?'<br><b style="color:#ffd27a">❄ gel ?</b>':''}</div>`;
-        }).join('')+'</div><div style="margin-top:8px;font-size:11px">Données MET Norway · <a href="https://www.pleinchamp.com/" target="_blank" rel="noopener" style="color:#ffd27a">Voir Pleinchamp</a></div>';
-      afficherMeteo();
-    })
-    .catch(()=>{const box=document.querySelector('#meteo');if(box)box.textContent='Météo indisponible pour le moment.';});
-}
-const meteoSecours=()=>chargerMeteo(45.86,4.33,'Montchal (position non autorisée)');
-if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>chargerMeteo(p.coords.latitude,p.coords.longitude,'ma position'),meteoSecours,{timeout:10000,maximumAge:3600000});
-else meteoSecours();
+function choisirCommune(code){meteoCommune=code;afficherMeteo();}
+const communeSecours=()=>choisirCommune('42148'); // Montchal
+if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{
+  fetch(`https://geo.api.gouv.fr/communes?lat=${p.coords.latitude}&lon=${p.coords.longitude}&fields=code`)
+    .then(r=>r.json()).then(c=>c[0]?choisirCommune(c[0].code):communeSecours()).catch(communeSecours);
+},communeSecours,{timeout:10000,maximumAge:3600000});
+else communeSecours();
+
 apercuSemaine();
