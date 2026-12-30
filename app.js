@@ -197,6 +197,7 @@ function render(){
 
 function renderHome(){
   queueMicrotask(afficherMeteo);
+  queueMicrotask(apercuSemaine);
   $('main').style.maxWidth='';
   $('main').innerHTML=homeMarkup;
   const upcoming=db.tasks.filter(t=>!t.done&&!estLivraison(t)).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).slice(0,3);
@@ -288,6 +289,20 @@ function emojiMeteo(code){
   if(/fair/.test(code))return '🌤️';
   if(/clearsky/.test(code))return '☀️';
   return '';
+}
+
+// Aperçu de la semaine en cours sur l'accueil
+function apercuSemaine(){
+  const box=document.querySelector('#apercuSemaine');
+  if(!box)return;
+  const lundi=lundiDe(new Date()),auj=isoJour(new Date());
+  box.innerHTML=`<div style="font-size:12px;font-weight:700;margin-bottom:6px">CETTE SEMAINE · S${numeroSemaine(lundi)}</div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:14px;cursor:pointer">`
+    +[0,1,2,3,4,5,6].map(n=>{
+      const d=decale(lundi,n),iso=isoJour(d),liste=db.tasks.filter(t=>t.date===iso&&!t.done);
+      const livraison=liste.some(estLivraison),nb=liste.filter(t=>!estLivraison(t)).length;
+      return `<div style="background:${iso===auj?'#ffd27a':'rgba(10,30,20,.65)'};color:${iso===auj?'#12301f':'#fff'};text-shadow:none;border-radius:9px;padding:5px 1px;text-align:center;font-size:11px;min-height:78px">${d.toLocaleDateString('fr-FR',{weekday:'short'})}<br><b>${d.getDate()}</b><br>${meteoEmoji[iso]||'·'}<br>${livraison?'🚚':''}${nb?`<b>${nb}</b>✓`:''}</div>`;
+    }).join('')+'</div>';
+  box.onclick=()=>{semaine=lundiDe(new Date());document.querySelector('.bottom-nav [data-tab="agenda"]').click();};
 }
 
 function renderAgenda(){
@@ -515,6 +530,7 @@ function chargerMeteo(lat,lon,lieu){
         if(p&&!meteoEmoji[cle]&&(q.getHours()>=6||cle===isoJour(new Date())))meteoEmoji[cle]=emojiMeteo(p.summary.symbol_code);
       });
       if(currentTab==='agenda')renderAgenda();
+      apercuSemaine();
       const jours={};let couvert=0;
       d.properties.timeseries.forEach(t=>{
         const quand=new Date(t.time),cle=quand.toDateString();
@@ -536,3 +552,4 @@ function chargerMeteo(lat,lon,lieu){
 const meteoSecours=()=>chargerMeteo(45.86,4.33,'Montchal (position non autorisée)');
 if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>chargerMeteo(p.coords.latitude,p.coords.longitude,'ma position'),meteoSecours,{timeout:10000,maximumAge:3600000});
 else meteoSecours();
+apercuSemaine();
