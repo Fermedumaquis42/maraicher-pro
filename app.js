@@ -185,24 +185,25 @@ function openPlanCell(i,j,k){
 }
 
 function render(){
-  $('main').style.maxWidth=currentTab==='plan'||currentTab==='plots'?'none':'';
+  $('main').style.maxWidth=currentTab==='plan'||currentTab==='plots'||currentTab==='agenda'?'none':'';
   if(currentTab==='home'){renderHome();return;}
   if(currentTab==='plots')renderPlots();
   if(currentTab==='crops')renderCrops();
   if(currentTab==='tasks')renderTasks();
   if(currentTab==='advisor')renderAdvisor();
   if(currentTab==='plan')renderPlan();
+  if(currentTab==='agenda')renderAgenda();
 }
 
 function renderHome(){
   queueMicrotask(afficherMeteo);
   $('main').style.maxWidth='';
   $('main').innerHTML=homeMarkup;
-  const upcoming=db.tasks.filter(t=>!t.done).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).slice(0,3);
+  const upcoming=db.tasks.filter(t=>!t.done&&!estLivraison(t)).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).slice(0,3);
   $('#todayTasks').innerHTML=upcoming.length?upcoming.map(t=>`<div class="list-card" data-open="tasks" data-id="${t.id}"><div><b>${esc(t.title)}</b><small>${esc(t.crop||'Culture à préciser')} · ${esc(t.plot||'Parcelle à préciser')}</small></div><span class="task-date">${t.date?new Date(t.date+'T12:00:00').toLocaleDateString('fr-FR',{day:'2-digit',month:'short'}):'À dater'}</span></div>`).join(''):'Aucun travail planifié pour le moment.<br>Ajoute tes premières interventions.';
   $('#greenhouseArea').textContent=totalSurface(db.plots.filter(p=>ABRIS.includes(p.type)));
   $('#fieldArea').textContent=totalSurface(db.plots.filter(p=>p.type==='Plein champ'));
-  $('#taskCount').textContent=db.tasks.filter(t=>!t.done).length;
+  $('#taskCount').textContent=db.tasks.filter(t=>!t.done&&!estLivraison(t)).length;
   document.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>{
     setTab(el.dataset.open);
     openDetail('tasks',el.dataset.id);
@@ -266,6 +267,39 @@ function renderCrops(){
   bindCards('crops');
 }
 
+// Les livraisons Cellier sont affichées dans le planning, pas comme des travaux
+const estLivraison=t=>/^Livraison Cellier/.test(t.type||'');
+const isoJour=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+let semaine=null; // lundi affiché
+
+function lundiDe(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-(x.getDay()+6)%7);return x;}
+function numeroSemaine(d){const j=new Date(d);j.setDate(j.getDate()+3);const p=new Date(j.getFullYear(),0,4);return 1+Math.round((j-lundiDe(p))/604800000-3/7);}
+function decale(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
+
+function renderAgenda(){
+  if(!semaine){
+    const auj=isoJour(new Date());
+    const prochain=db.tasks.filter(t=>!t.done&&t.date>=auj).map(t=>t.date).sort()[0];
+    semaine=lundiDe(prochain?new Date(prochain+'T12:00'):new Date());
+  }
+  const jours=[0,1,2,3,4,5,6].map(n=>decale(semaine,n));
+  const bloc=jours.map(d=>{
+    const iso=isoJour(d),duJour=db.tasks.filter(t=>t.date===iso);
+    const livraisons=duJour.filter(estLivraison).map(t=>`<div data-task="${t.id}" style="background:#ffe9b8;border-radius:10px;padding:8px;margin-top:8px;font-size:12px;cursor:pointer">🚚 <b>Livraison Cellier</b><br>${esc((t.crop||'').replace('Plants (plateaux) : ',''))}</div>`).join('');
+    const travaux=duJour.filter(t=>!estLivraison(t)).map(t=>`<div data-task="${t.id}" style="background:#eef4e9;border-left:4px solid #244b35;border-radius:8px;padding:8px;margin-top:8px;font-size:12px;cursor:pointer;${t.done?'opacity:.5;text-decoration:line-through':''}"><b>${esc(t.title)} · ${esc(t.crop||'')}</b><br>${esc([t.plot,(t.type||'').replace(/^S\d+ · /,'')].filter(Boolean).join(' · '))}</div>`).join('');
+    return `<div style="background:#fff;border:1px solid #dfe6de;border-radius:14px;padding:10px;min-width:0"><div style="display:flex;justify-content:space-between;align-items:center"><b style="text-transform:capitalize">${d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'short'})}</b><button data-add="${iso}" class="icon-btn" style="width:30px;height:30px" aria-label="Ajouter">＋</button></div>${livraisons}${travaux}${livraisons||travaux?'':'<div style="font-size:12px;color:#8a958e;margin-top:8px">Rien de prévu</div>'}</div>`;
+  }).join('');
+  const sansDate=db.tasks.filter(t=>!t.date&&!t.done);
+  shell('Agenda',`Semaine ${numeroSemaine(semaine)} · du ${semaine.toLocaleDateString('fr-FR')} au ${jours[6].toLocaleDateString('fr-FR')}`,
+    `<div style="display:flex;gap:8px;margin-bottom:12px"><button class="secondary-btn" style="flex:1" id="avant">← Précédente</button><button class="secondary-btn" style="flex:1" id="apres">Suivante →</button></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">${bloc}</div>`
+    +(sansDate.length?`<div class="section"><h2>Sans date</h2>${sansDate.map(t=>card(t.title,t.crop||'',t.type||'Intervention',t.id)).join('')}</div>`:''));
+  $('#avant').onclick=()=>{semaine=decale(semaine,-7);renderAgenda();};
+  $('#apres').onclick=()=>{semaine=decale(semaine,7);renderAgenda();};
+  document.querySelectorAll('[data-task]').forEach(el=>el.onclick=()=>openDetail('tasks',el.dataset.task));
+  document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{openForm('task');$('#formFields [name="date"]').value=b.dataset.add;});
+  bindCards('tasks');
+}
+
 function renderTasks(){
   const chips=['Toutes','À faire','Terminées'];
   shell('Travaux techniques','Planifie taille, palissage, faux semis, désherbage et suivi.',`<button class="primary-btn add-btn" id="addTask">＋ Planifier une intervention</button><div class="filter-row">${chips.map(x=>`<button class="filter-chip ${currentFilter===x?'active':''}" data-filter="${x}">${x}</button>`).join('')}</div><div id="items">${taskCards()}</div>`);
@@ -278,7 +312,7 @@ function renderTasks(){
 }
 
 function taskCards(){
-  let a=db.tasks.filter(t=>currentFilter==='Toutes'||(currentFilter==='Terminées'?t.done:!t.done)).sort((x,y)=>(x.date||'').localeCompare(y.date||''));
+  let a=db.tasks.filter(t=>!estLivraison(t)).filter(t=>currentFilter==='Toutes'||(currentFilter==='Terminées'?t.done:!t.done)).sort((x,y)=>(x.date||'').localeCompare(y.date||''));
   return a.map(t=>card(t.title,`${t.date||'Date à définir'} · ${t.crop||'Culture à préciser'} · ${t.plot||'Parcelle à préciser'}`,t.done?'Terminée':t.type||'Intervention',t.id)).join('')||empty('Aucune intervention dans cette catégorie.');
 }
 
