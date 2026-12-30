@@ -196,7 +196,6 @@ function render(){
 }
 
 function renderHome(){
-  queueMicrotask(afficherMeteo);
   queueMicrotask(apercuSemaine);
   $('main').style.maxWidth='';
   $('main').innerHTML=homeMarkup;
@@ -495,20 +494,5 @@ renderHome();
 supabaseClient.auth.getSession().then(({data})=>{
   if(data.session) connect(data.session.user);
 });
-
-// Widget officiel Météo-France de la commune où se trouve l'appareil
-let meteoCommune=null;
-function afficherMeteo(){
-  const box=document.querySelector('#meteo');
-  if(!box||!meteoCommune||box.querySelector('iframe'))return;
-  box.innerHTML=`<iframe title="Prévisions Météo-France" src="https://meteofrance.com/widget/prevision/${meteoCommune}0" style="width:100%;max-width:320px;height:320px;border:0"></iframe>`;
-}
-function choisirCommune(code){meteoCommune=code;afficherMeteo();}
-const communeSecours=()=>choisirCommune('42148'); // Montchal
-if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{
-  fetch(`https://geo.api.gouv.fr/communes?lat=${p.coords.latitude}&lon=${p.coords.longitude}&fields=code`)
-    .then(r=>r.json()).then(c=>c[0]?choisirCommune(c[0].code):communeSecours()).catch(communeSecours);
-},communeSecours,{timeout:10000,maximumAge:3600000});
-else communeSecours();
 
 apercuSemaine();
