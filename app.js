@@ -278,12 +278,15 @@ function apercuSemaine(){
   const box=document.querySelector('#apercuSemaine');
   if(!box)return;
   const lundi=lundiDe(new Date()),auj=isoJour(new Date());
-  box.innerHTML=`<div style="font-size:12px;font-weight:700;margin-bottom:6px">CETTE SEMAINE · S${numeroSemaine(lundi)}</div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:14px;cursor:pointer">`
+  box.innerHTML=`<div style="font-size:15px;font-weight:700;margin-bottom:10px">CETTE SEMAINE · S${numeroSemaine(lundi)}</div>`
     +[0,1,2,3,4,5,6].map(n=>{
-      const d=decale(lundi,n),iso=isoJour(d),liste=db.tasks.filter(t=>t.date===iso&&!t.done);
-      const livraison=liste.some(estLivraison),nb=liste.filter(t=>!estLivraison(t)).length;
-      return `<div style="background:${iso===auj?'#ffd27a':'rgba(10,30,20,.65)'};color:${iso===auj?'#12301f':'#fff'};text-shadow:none;border-radius:9px;padding:5px 1px;text-align:center;font-size:11px;min-height:78px">${d.toLocaleDateString('fr-FR',{weekday:'short'})}<br><b>${d.getDate()}</b><br>${livraison?'🚚':''}${nb?`<b>${nb}</b>✓`:''}</div>`;
-    }).join('')+'</div>';
+      const d=decale(lundi,n),iso=isoJour(d),liste=db.tasks.filter(t=>t.date===iso);
+      const taches=liste.map(t=>{
+        const texte=estLivraison(t)?'🚚 Livraison Cellier':[t.title,t.crop,t.plot].filter(Boolean).join(' · ');
+        return `<div style="padding:3px 0;font-size:15px;font-weight:700;${t.done?'opacity:.5;text-decoration:line-through':''}">${esc(texte)}</div>`;
+      }).join('')||'<div style="font-size:13px;color:#8a958e;padding:3px 0">Rien de prévu</div>';
+      return `<div style="display:flex;gap:10px;background:${iso===auj?'#fff0c9':'#fff'};color:#12301f;border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer"><div style="width:52px;flex:none;font-size:13px;text-transform:capitalize">${d.toLocaleDateString('fr-FR',{weekday:'short'})}<br><b style="font-size:20px">${d.getDate()}</b></div><div style="min-width:0;flex:1">${taches}</div></div>`;
+    }).join('')+'<div style="height:6px"></div>';
   box.onclick=()=>{semaine=lundiDe(new Date());document.querySelector('.bottom-nav [data-tab="agenda"]').click();};
 }
 
