@@ -464,7 +464,7 @@ function renderFinance(){
   const champ=(attr,v)=>`<input ${attr} value="${esc(v??'')}" inputmode="decimal" style="width:68px;padding:8px 4px;border:1px solid #cfd8d0;border-radius:8px;text-align:right">`;
   const table=(tete,lignes)=>`<div style="overflow-x:auto;background:#fff;border-radius:12px"><table style="border-collapse:collapse;width:100%;font-size:13px"><tr style="background:#244b35;color:#fff">${tete.map(t=>`<th style="${cell}">${t}</th>`).join('')}</tr>${lignes}</table></div>`;
   if(finVue!=='comptes'&&finMois===12)finMois=11;
-  const sem=finMois<12?semaines(finMois):[],collant=cell+'position:sticky;left:0;background:#fff;text-align:left;';
+  const cleQ=finVue==='resto'?'qr':'q',sem=finMois<12?semaines(finMois):[],collant=cell+'position:sticky;left:0;background:#fff;text-align:left;';
   let corps;
   if(finVue==='recettes'){
     corps=table(['Semaine','Clients','CB','Espèces','Panier moyen','Mag / resto','Total'],
@@ -474,11 +474,11 @@ function renderFinance(){
     corps=corpsComptes();
   }else{
     corps=table(['Produit',...sem.map(w=>'S'+w),'Total mois','Total année'],
-      PRODUITS.map((p,i)=>`<tr><th style="${collant}">${esc(p)}</th>${sem.map(w=>`<td style="${cell}">${champ(`data-q="${i}" data-w="${w}"`,db.fin?.q?.[p]?.[w])}</td>`).join('')}<td style="${cell}" id="qm${i}"></td><td style="${cell}font-weight:700" id="qa${i}"></td></tr>`).join(''));
+      PRODUITS.map((p,i)=>`<tr><th style="${collant}">${esc(p)}</th>${sem.map(w=>`<td style="${cell}">${champ(`data-q="${i}" data-w="${w}"`,db.fin?.[cleQ]?.[p]?.[w])}</td>`).join('')}<td style="${cell}" id="qm${i}"></td><td style="${cell}font-weight:700" id="qa${i}"></td></tr>`).join(''));
   }
-  const onglet=(v,t)=>`<button class="${finVue===v?'primary-btn':'secondary-btn'}" data-vue="${v}" style="flex:1;opacity:${finVue===v?1:.6}">${t}</button>`;
+  const onglet=(v,t)=>`<button class="${finVue===v?'primary-btn':'secondary-btn'}" data-vue="${v}" style="flex:1 1 45%;opacity:${finVue===v?1:.6}">${t}</button>`;
   shell('Finances 2027',finMois===12?'Bilan de l’année':`${MOIS[finMois][0]} · semaines ${MOIS[finMois][1]} à ${MOIS[finMois][2]}`,
-    `<div style="display:flex;gap:8px;margin-bottom:10px">${onglet('recettes','Recettes')}${onglet('quantites','Quantités marché')}${onglet('comptes','Comptes')}</div><select id="mois" style="width:100%;padding:10px;border-radius:10px;margin-bottom:12px">${MOIS.map((m,i)=>`<option value="${i}" ${i===finMois?'selected':''}>${m[0]}</option>`).join('')}${finVue==='comptes'?`<option value="12" ${finMois===12?'selected':''}>📊 Bilan</option>`:''}</select>${corps}`);
+    `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">${onglet('recettes','Recettes')}${onglet('quantites','Quantités marché')}${onglet('resto','Quantités resto co / magasins')}${onglet('comptes','Comptes')}</div><select id="mois" style="width:100%;padding:10px;border-radius:10px;margin-bottom:12px">${MOIS.map((m,i)=>`<option value="${i}" ${i===finMois?'selected':''}>${m[0]}</option>`).join('')}${finVue==='comptes'?`<option value="12" ${finMois===12?'selected':''}>📊 Bilan</option>`:''}</select>${corps}`);
   const totaux=()=>{
     if(finVue==='comptes')return;
     if(finVue==='recettes'){
@@ -487,7 +487,7 @@ function renderFinance(){
       MOIS.forEach((m,i)=>{const t=semaines(i).reduce((s,w)=>s+caSemaine(w),0);an+=t;$('#ca'+i).textContent=euros(t);});
       $('#caAn').textContent=euros(an);
     }else PRODUITS.forEach((p,i)=>{
-      const v=db.fin?.q?.[p]||{},somme=l=>Math.round(l.reduce((s,x)=>s+nombre(x),0)*100)/100;
+      const v=db.fin?.[cleQ]?.[p]||{},somme=l=>Math.round(l.reduce((s,x)=>s+nombre(x),0)*100)/100;
       $('#qm'+i).textContent=somme(sem.map(w=>v[w]))||'';$('#qa'+i).textContent=somme(Object.values(v))||'';
     });
   };
@@ -497,7 +497,7 @@ function renderFinance(){
   $('#mois').onchange=e=>{finMois=Number(e.target.value);renderFinance();};
   document.querySelectorAll('[data-r],[data-q]').forEach(el=>el.onchange=()=>{
     db.fin=db.fin||{};
-    const d=el.dataset,groupe=d.r?(db.fin.r=db.fin.r||{}):(db.fin.q=db.fin.q||{});
+    const d=el.dataset,groupe=d.r?(db.fin.r=db.fin.r||{}):(db.fin[cleQ]=db.fin[cleQ]||{});
     const cle=d.r||PRODUITS[d.q];
     (groupe[cle]=groupe[cle]||{})[d.r?d.k:d.w]=el.value.trim();
     save();totaux();
