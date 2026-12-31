@@ -334,24 +334,45 @@ function corpsComptes(){
   let debut=nombre(comptes.debut);
   comptes.mois.slice(0,finMois).forEach(x=>debut+=recettesMois(x)+chargesMois(x));
   const fin=debut+recettesMois(m)+chargesMois(m);
-  const bloc=(titre,contenu)=>`<div style="background:#fff;border-radius:14px;padding:12px;margin-bottom:12px"><h2 style="font-size:16px;margin:0 0 8px">${titre}</h2>${contenu}</div>`;
-  const ligne=(g,d)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #eef1ec;font-size:14px"><span>${g}</span>${d}</div>`;
-  const champ=(attr,v)=>`<input ${attr} value="${esc(v??'')}" style="width:100px;padding:7px;border:1px solid #cfd8d0;border-radius:8px;text-align:right">`;
-  const suppr=attr=>`<button ${attr} aria-label="Supprimer" style="border:0;background:none;color:#8f2f22;font-size:18px">×</button>`;
-  const ajout=(k,t)=>`<button class="text-btn" data-plus="${k}">＋ ${t}</button>`;
-  const recettes=[['cb','Remise CB'],['es','Espèces']].map(([k,t])=>m[k].map((v,i)=>ligne(t,`<span>${champ(`data-rec="${k}" data-i="${i}"`,v)}${suppr(`data-del="${k}" data-i="${i}"`)}</span>`)).join('')).join('')
-    +m.vi.map((x,i)=>ligne(`Virement ${esc(x[0])}`,`<span>${champ(`data-rec="vi" data-i="${i}"`,x[1])}${suppr(`data-del="vi" data-i="${i}"`)}</span>`)).join('');
-  const charges=comptes.labels.map((l,i)=>l?ligne(esc(l),champ(`data-charge="${i}"`,m.c[i])):'').join('');
-  const frais=m.fr.map((x,i)=>ligne(esc([x[0],x[1]].filter(Boolean).join(' · ')),`<span>${champ(`data-rec="fr" data-i="${i}"`,x[2])}${suppr(`data-del="fr" data-i="${i}"`)}</span>`)).join('');
-  const parCat=c=>somme(m.fr.filter(x=>x[0]===c).map(x=>x[2]));
-  const charge=nom=>nombre(m.c[comptes.labels.indexOf(nom)]);
-  const tva=[['Gasoil',parCat('Gasoil')],['Péages',parCat('Péages')],['Bouygues',charge('Bouygues')],['Location camion',charge('Location camion')]].map(([n,ttc])=>[n,Math.abs(ttc)/6]).concat([['Cellier',Math.abs(nombre(m.tc))]]);
-  return bloc('Solde du mois',ligne('Solde au début',finMois?`<b>${euros(debut)}</b>`:champ('data-debut',comptes.debut))+ligne('Recettes',`<b>${euros(recettesMois(m))}</b>`)+ligne('Dépenses',`<b>${euros(chargesMois(m))}</b>`)+ligne('<b>Solde à la fin</b>',`<b style="font-size:18px;color:${fin<0?'#8f2f22':'#1d5c33'}">${euros(fin)}</b>`))
-    +bloc('Recettes',recettes+ajout('cb','Remise CB')+ajout('es','Espèces')+ajout('vi','Virement'))
-    +bloc('Charges fixes <small>(dépense avec un signe -)</small>',charges)
-    +bloc('Frais et autres <small>(dépense avec un signe -)</small>',frais+ajout('fr','Ajouter une ligne'))
-    +bloc('TVA du mois',tva.map(([n,v])=>ligne(n,euros(v))).join('')+ligne('<b>Total TVA</b>',`<b>${euros(somme(tva.map(x=>x[1])))}</b>`)+ligne('TVA Cellier à saisir',champ('data-tc',m.tc)))
-;
+  const c='border:1px solid #9aa89d;padding:3px 6px;white-space:nowrap;';
+  const champ=(attr,v,w=78,texte)=>`<input ${attr} value="${esc(v??'')}" style="width:${w}px;padding:6px 4px;border:0;background:#fffbe9;text-align:${texte?'left':'right'}">`;
+  const td=(x,style='')=>`<td style="${c}text-align:right;${style}">${x}</td>`;
+  const th=(x,span=1)=>`<th colspan="${span}" style="${c}background:#244b35;color:#fff">${x}</th>`;
+  const table=(titre,contenu)=>`<div style="max-width:100%;overflow-x:auto"><h2 style="font-size:16px;margin:4px 0">${titre}</h2><table style="border-collapse:collapse;background:#fff;font-size:13px">${contenu}</table></div>`;
+  const parCat=cat=>m.fr.filter(x=>x[0]===cat);
+  const tot=cat=>somme(parCat(cat).map(x=>x[2]));
+  // Détails | Produits | Charges, dans l'ordre du tableau
+  const rang=(nom,produit,charge,gras)=>`<tr><th style="${c}text-align:left;${gras?'background:#fff0c9':''}">${nom}</th>${td(produit,gras?'background:#fff0c9;font-weight:700':'')}${td(charge,gras?'background:#fff0c9;font-weight:700':'')}</tr>`;
+  const auto=(nom,cat)=>rang(nom,'',euros(tot(cat)));
+  const fixe=i=>rang(esc(comptes.labels[i]),'',champ(`data-charge="${i}"`,m.c[i]));
+  const indices=comptes.labels.map((l,i)=>l?i:-1).filter(i=>i>=0);
+  const coupe=comptes.labels.indexOf('EDF');
+  const details=table('Détails',`<tr>${th('Détails')}${th('Produits')}${th('Charges')}</tr>`
+    +rang('SOLDE','',finMois?euros(debut):champ('data-debut',comptes.debut))
+    +rang('Remise carte',euros(somme(m.cb)),'')+rang('Espèces',euros(somme(m.es)),'')+rang('Virements',euros(somme(m.vi.map(x=>x[1]))),'')
+    +indices.filter(i=>i<coupe).map(fixe).join('')+auto('Com TPE','Com TPE')+auto('Frais bancaire','Frais bancaire')
+    +indices.filter(i=>i>=coupe).map(fixe).join('')+auto('Péages','Péages')+auto('Gasoil','Gasoil')+auto('Autres','Autres')
+    +rang('TOTAL',euros(recettesMois(m)),euros(debut+chargesMois(m)),true)
+    +rang('SOLDE FINAL','',`<span style="color:${fin<0?'#8f2f22':'#1d5c33'}">${euros(fin)}</span>`,true));
+  // Dépenses : une colonne par type, comme dans Excel
+  const cats=['Frais bancaire','Com TPE','Péages','Gasoil'],autres=parCat('Autres');
+  const n=Math.max(8,...cats.map(x=>parCat(x).length+2),autres.length+2);
+  const caseDe=(cat,r,k,w,texte)=>champ(`data-cat="${cat}" data-n="${r}" data-k="${k}"`,parCat(cat)[r]?.[k],w,texte);
+  const depenses=table('DÉPENSES <small>(avec un signe -)</small>',`<tr>${th('Frais')}${th('Com TPE')}${th('Péages')}${th('Gasoil')}${th('Autres',2)}${th('HT')}${th('TVA')}</tr>`
+    +Array.from({length:n},(_,r)=>'<tr>'+cats.map(x=>td(caseDe(x,r,2))).join('')+td(caseDe('Autres',r,1,110,true))+td(caseDe('Autres',r,2))+td(caseDe('Autres',r,3,60))+td(caseDe('Autres',r,4,60))+'</tr>').join('')
+    +'<tr>'+[...cats.map(x=>euros(tot(x))),'Total',euros(tot('Autres')),euros(somme(autres.map(x=>x[3]))),euros(somme(autres.map(x=>x[4])))].map(x=>td(x,'font-weight:700;background:#fff0c9')).join('')+'</tr>');
+  // Recettes
+  const nr=Math.max(8,m.cb.length+2,m.es.length+2,m.vi.length+2);
+  const recettes=table('RECETTES',`<tr>${th('Remise CB')}${th('Espèces')}${th('Virements',2)}</tr>`
+    +Array.from({length:nr},(_,r)=>`<tr>${td(champ(`data-rec="cb" data-n="${r}"`,m.cb[r]))}${td(champ(`data-rec="es" data-n="${r}"`,m.es[r]))}${td(champ(`data-vi="0" data-n="${r}"`,m.vi[r]?.[0],100,true))}${td(champ(`data-vi="1" data-n="${r}"`,m.vi[r]?.[1]))}</tr>`).join('')
+    +'<tr>'+[euros(somme(m.cb)),euros(somme(m.es)),'Total',euros(somme(m.vi.map(x=>x[1])))].map(x=>td(x,'font-weight:700;background:#fff0c9')).join('')+'</tr>');
+  // TVA : TTC, HT, TVA
+  const charge=nom=>Math.abs(nombre(m.c[comptes.labels.indexOf(nom)]));
+  const lignes=[['Gasoil',Math.abs(tot('Gasoil'))],['Péages',Math.abs(tot('Péages'))],['Bouygues',charge('Bouygues')],['Creditpar (camion)',charge('Location camion')]].map(([nom,ttc])=>[nom,ttc,ttc/6]);
+  lignes.splice(2,0,['Autres',Math.abs(tot('Autres')),Math.abs(somme(autres.map(x=>x[4])))],['Cellier',charge('Cellier'),Math.abs(nombre(m.tc))]);
+  const tva=table('TVA',`<tr>${th('')}${th('TTC')}${th('HT')}${th('TVA')}</tr>`+lignes.map(([nom,ttc,t])=>`<tr><th style="${c}text-align:left">${nom}</th>${td(euros(ttc))}${td(nom==='Autres'?euros(Math.abs(somme(autres.map(x=>x[3])))):euros(ttc?ttc-t:0))}${td(nom==='Cellier'?champ('data-tc',m.tc):euros(t))}</tr>`).join('')
+    +`<tr><th style="${c}text-align:left">Total TVA</th>${td('')}${td('')}${td(euros(somme(lignes.map(x=>x[2]))),'font-weight:700')}</tr>`);
+  return `<p style="font-size:12px;margin:0 0 8px">Remplissez les cases jaunes. Gasoil, péages et commissions carte (Com TPE) : tableau DÉPENSES.</p><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">${details}${depenses}${recettes}${tva}</div>`;
 }
 // Page Bilan : toute l'année, après Décembre dans la liste des mois
 function corpsBilan(){
@@ -366,22 +387,24 @@ function corpsBilan(){
 }
 function brancherComptes(){
   if(!comptes||comptes.erreur||finMois===12)return;
-  const m=comptes.mois[finMois],maj=()=>{const y=scrollY;renderFinance();scrollTo(0,y);sauverComptes();};
-  const val=el=>el.value.trim().replace(/\s/g,'');
-  document.querySelectorAll('[data-charge]').forEach(el=>el.onchange=()=>{m.c[el.dataset.charge]=nombre(val(el));maj();});
-  document.querySelectorAll('[data-rec]').forEach(el=>el.onchange=()=>{const {rec,i}=el.dataset,v=nombre(val(el));if(rec==='vi')m.vi[i][1]=v;else if(rec==='fr')m.fr[i][2]=v;else m[rec][i]=v;maj();});
-  document.querySelectorAll('[data-del]').forEach(el=>el.onclick=()=>{if(confirm('Supprimer cette ligne ?')){m[el.dataset.del].splice(el.dataset.i,1);maj();}});
-  document.querySelectorAll('[data-plus]').forEach(el=>el.onclick=()=>{
-    const k=el.dataset.plus;let cat,nom='';
-    if(k==='fr'){const n=prompt('Type : '+CATS.map((c,i)=>(i+1)+' = '+c).join(', '),'5');cat=CATS[Number(n)-1];if(!cat)return;if(cat==='Autres')nom=prompt('Libellé','')||'';}
-    if(k==='vi')nom=prompt('De qui ?','')||'';
-    const s=prompt(k==='fr'?'Montant (dépense avec un signe -)':'Montant');
-    if(!s)return;
-    const v=nombre(s.replace(/\s/g,''));
-    m[k].push(k==='fr'?[cat,nom,v]:k==='vi'?[nom,v]:v);maj();
-  });
-  const d=$('[data-debut]');if(d)d.onchange=()=>{comptes.debut=nombre(val(d));maj();};
-  $('[data-tc]').onchange=e=>{m.tc=nombre(val(e.target));maj();};
+  const m=comptes.mois[finMois];
+  const val=el=>nombre(el.value.replace(/\s/g,''));
+  // on redessine après un court délai pour laisser passer à la case suivante
+  const maj=()=>{sauverComptes();setTimeout(()=>{
+    const f=document.activeElement,cle=f?.tagName==='INPUT'?[...f.attributes].filter(x=>x.name.startsWith('data-')).map(x=>`[${x.name}="${x.value}"]`).join(''):'';
+    const y=scrollY,x=[...document.querySelectorAll('main table')].map(t=>t.parentElement.scrollLeft);
+    renderFinance();
+    document.querySelectorAll('main table').forEach((t,i)=>t.parentElement.scrollLeft=x[i]);
+    if(cle)document.querySelector(cle)?.focus({preventScroll:true});
+    scrollTo(0,y);
+  },50);};
+  const sur=(sel,fn)=>document.querySelectorAll(sel).forEach(el=>el.onchange=()=>{fn(el);maj();});
+  sur('[data-charge]',el=>{m.c[el.dataset.charge]=val(el);});
+  sur('[data-debut]',el=>{comptes.debut=val(el);});
+  sur('[data-tc]',el=>{m.tc=val(el);});
+  sur('[data-rec]',el=>{const {rec,n:r}=el.dataset,l=m[rec];if(el.value.trim()==='')l.splice(r,1);else if(l[r]===undefined)l.push(val(el));else l[r]=val(el);});
+  sur('[data-vi]',el=>{const {vi,n:r}=el.dataset;let x=m.vi[r];if(!x){x=['',0];m.vi.push(x);}x[vi]=vi==='1'?val(el):el.value.trim();if(!x[0]&&!x[1])m.vi.splice(m.vi.indexOf(x),1);});
+  sur('[data-cat]',el=>{const {cat,n:r,k}=el.dataset;let x=m.fr.filter(f=>f[0]===cat)[r];if(!x){x=[cat,'',0];m.fr.push(x);}x[k]=k==='1'?el.value.trim():val(el);if(!x[1]&&!x[2]&&!x[3]&&!x[4])m.fr.splice(m.fr.indexOf(x),1);});
 }
 
 function renderFinance(){
