@@ -151,11 +151,12 @@ function renderPlan(){
   const plan=(db.plan||PLAN_BASE).map(s=>FIGES[s.serre]?{...s,rows:s.rows.map(([p,groups])=>[p,groups.map((g,k)=>[s.cols[k].startsWith('Culture')?FIGES[s.serre]:'','',''])])}:s);
   const cell='border:1px solid #dfe6de;padding:10px 12px;white-space:nowrap;';
   shell('Plan de culture','Serres 2027. Faites glisser le tableau vers la droite ; touchez une case pour voir la variété et ajouter une note.',
-    '<button class="primary-btn add-btn" id="voirCultures">🥬 Voir toutes mes cultures</button>'+plan.map((s,i)=>`<div class="section"><h2>${esc(s.serre)}${FIGES[s.serre]?' 🔒':''}</h2><div style="overflow-x:auto;background:#fff"><table style="border-collapse:collapse;width:100%;font-size:13px">
+    '<div style="display:flex;gap:8px"><button class="primary-btn add-btn" id="voirParcelles">🗺️ Plan des jardins</button><button class="primary-btn add-btn" id="voirCultures">🥬 Mes cultures</button></div>'+plan.map((s,i)=>`<div class="section"><h2>${esc(s.serre)}${FIGES[s.serre]?' 🔒':''}</h2><div style="overflow-x:auto;background:#fff"><table style="border-collapse:collapse;width:100%;font-size:13px">
 <tr style="background:#eef4e9"><th rowspan="2" style="${cell}position:sticky;left:0;background:#eef4e9">Planche</th>${s.cols.map(c=>`<th colspan="3" style="${cell}">${esc(c)}</th>`).join('')}</tr>
 <tr style="background:#eef4e9">${s.cols.map(()=>`<th style="${cell}">Culture</th><th style="${cell}">Semis / plant</th><th style="${cell}">Récolte</th>`).join('')}</tr>
 ${s.rows.map(([p,groups],j)=>`<tr><th style="${cell}position:sticky;left:0;background:#fff">${esc(p)}</th>${groups.map((g,k)=>g.slice(0,3).map((x,n)=>`<td ${FIGES[s.serre]?'':`data-cell="${i},${j},${k},${n}"`} style="${cell}min-width:${n?70:160}px;cursor:${FIGES[s.serre]?'default':'pointer'};${n?'':'font-weight:700;'}">${esc(x)}</td>`).join('')).join('')}</tr>`).join('')}
 </table></div></div>`).join(''));
+  $('#voirParcelles').onclick=()=>document.querySelector('.bottom-nav [data-tab="plots"]').click();
   $('#voirCultures').onclick=()=>document.querySelector('.bottom-nav [data-tab="crops"]').click();
   document.querySelectorAll('[data-cell]').forEach(td=>td.onclick=()=>openPlanCell(...td.dataset.cell.split(',').slice(0,3).map(Number)));
 }
