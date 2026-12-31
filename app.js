@@ -62,6 +62,7 @@ console.error('Erreur chargement cloud :', JSON.stringify(error));
   if(cloudHasData){
     if(localStorage.getItem(SYNCED)==='1'||confirm('Des données existent dans le cloud. OK : les charger sur cet appareil. Annuler : remplacer le cloud par les données de cet appareil.')){
       db={
+        fin:cloudData.fin,
         plan:cloudData.plan,
         plots:Array.isArray(cloudData.plots)?cloudData.plots:[],
         crops:Array.isArray(cloudData.crops)?cloudData.crops:[],
@@ -186,7 +187,7 @@ function openPlanCell(i,j,k){
 }
 
 function render(){
-  $('main').style.maxWidth=currentTab==='plan'||currentTab==='plots'||currentTab==='agenda'?'none':'';
+  $('main').style.maxWidth=currentTab==='plan'||currentTab==='plots'||currentTab==='agenda'||currentTab==='finance'?'none':'';
   if(currentTab==='home'){renderHome();return;}
   if(currentTab==='plots')renderPlots();
   if(currentTab==='crops')renderCrops();
@@ -194,6 +195,7 @@ function render(){
   if(currentTab==='advisor')renderAdvisor();
   if(currentTab==='plan')renderPlan();
   if(currentTab==='agenda')renderAgenda();
+  if(currentTab==='finance')renderFinance();
 }
 
 function renderHome(){
@@ -289,6 +291,57 @@ function apercuSemaine(){
       return `<div style="display:flex;gap:10px;background:${iso===auj?'#fff0c9':'#fff'};color:#12301f;border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer"><div style="width:52px;flex:none;font-size:13px;text-transform:capitalize">${d.toLocaleDateString('fr-FR',{weekday:'short'})}<br><b style="font-size:20px">${d.getDate()}</b></div><div style="min-width:0;flex:1">${taches}</div></div>`;
     }).join('')+'<div style="height:6px"></div>';
   box.onclick=()=>{semaine=lundiDe(new Date());document.querySelector('.bottom-nav [data-tab="agenda"]').click();};
+}
+
+// Finances 2027 : recettes et quantités vendues au marché
+const PRODUITS=["Ail","Aromatiques","Aubergines","Betteraves bottes","Betteraves kg","Blettes","Brocolis","Carottes bottes","Carottes vrac","Celeri rave","Choux chinois","Choux fleur","Choux","Choux raves","Choux bruxelles","Concombres","Courges","Courgettes","Echalotes","Épinard","Fenouil","Fèves","Fraises barquettes","Haricots","Mache","Melon","Navets bottes","Navets kg","Oignons bottes","Oignons","Pastèque","Patates douces","PDT nouvelles","PDT","Poireaux","Petits Pois","Poivrons","Poti-Butter","Radis bottes","Radis hiver","Radis noir","Salades kg","Salades","Tomates","Tomates Rondes","Tomates coulis"];
+const MOIS=[['Janvier',1,5],['Février',6,9],['Mars',10,13],['Avril',14,17],['Mai',18,22],['Juin',23,26],['Juillet',27,31],['Août',32,35],['Septembre',36,39],['Octobre',40,44],['Novembre',45,48],['Décembre',49,52]];
+let finVue='recettes',finMois=0;
+const nombre=v=>Number(String(v??'').replace(',','.'))||0;
+const euros=n=>n.toLocaleString('fr-FR',{maximumFractionDigits:2})+' €';
+const semaines=m=>Array.from({length:MOIS[m][2]-MOIS[m][1]+1},(_,i)=>MOIS[m][1]+i);
+// Recette du marché = CB + espèces
+const marche=x=>nombre(x.cb)+nombre(x.es);
+const caSemaine=w=>{const x=db.fin?.r?.[w]||{};return marche(x)+nombre(x.mr);};
+
+function renderFinance(){
+  const cell='border:1px solid #dfe6de;padding:6px;white-space:nowrap;';
+  const champ=(attr,v)=>`<input ${attr} value="${esc(v??'')}" inputmode="decimal" style="width:68px;padding:8px 4px;border:1px solid #cfd8d0;border-radius:8px;text-align:right">`;
+  const table=(tete,lignes)=>`<div style="overflow-x:auto;background:#fff;border-radius:12px"><table style="border-collapse:collapse;width:100%;font-size:13px"><tr style="background:#244b35;color:#fff">${tete.map(t=>`<th style="${cell}">${t}</th>`).join('')}</tr>${lignes}</table></div>`;
+  const sem=semaines(finMois),collant=cell+'position:sticky;left:0;background:#fff;text-align:left;';
+  let corps;
+  if(finVue==='recettes'){
+    corps=table(['Semaine','Clients','CB','Espèces','Panier moyen','Mag / resto','Total'],
+      sem.map(w=>{const x=db.fin?.r?.[w]||{};return `<tr><th style="${collant}">S${w}</th>${['cl','cb','es'].map(k=>`<td style="${cell}">${champ(`data-r="${w}" data-k="${k}"`,x[k])}</td>`).join('')}<td style="${cell}" id="pan${w}"></td><td style="${cell}">${champ(`data-r="${w}" data-k="mr"`,x.mr)}</td><td style="${cell}font-weight:700" id="tot${w}"></td></tr>`;}).join(''))
+      +`<div class="section"><h2>Chiffre d’affaires 2027</h2>${table(['Mois','CA'],MOIS.map((m,i)=>`<tr><th style="${cell}text-align:left">${m[0]}</th><td style="${cell}text-align:right" id="ca${i}"></td></tr>`).join('')+`<tr style="background:#fff0c9"><th style="${cell}text-align:left">TOTAL</th><th style="${cell}text-align:right" id="caAn"></th></tr>`)}</div>`;
+  }else{
+    corps=table(['Produit',...sem.map(w=>'S'+w),'Total mois','Total année'],
+      PRODUITS.map((p,i)=>`<tr><th style="${collant}">${esc(p)}</th>${sem.map(w=>`<td style="${cell}">${champ(`data-q="${i}" data-w="${w}"`,db.fin?.q?.[p]?.[w])}</td>`).join('')}<td style="${cell}" id="qm${i}"></td><td style="${cell}font-weight:700" id="qa${i}"></td></tr>`).join(''));
+  }
+  const onglet=(v,t)=>`<button class="${finVue===v?'primary-btn':'secondary-btn'}" data-vue="${v}" style="flex:1;opacity:${finVue===v?1:.6}">${t}</button>`;
+  shell('Finances 2027',`${MOIS[finMois][0]} · semaines ${MOIS[finMois][1]} à ${MOIS[finMois][2]}`,
+    `<div style="display:flex;gap:8px;margin-bottom:10px">${onglet('recettes','Recettes')}${onglet('quantites','Quantités marché')}</div><select id="mois" style="width:100%;padding:10px;border-radius:10px;margin-bottom:12px">${MOIS.map((m,i)=>`<option value="${i}" ${i===finMois?'selected':''}>${m[0]}</option>`).join('')}</select>${corps}`);
+  const totaux=()=>{
+    if(finVue==='recettes'){
+      sem.forEach(w=>{const x=db.fin?.r?.[w]||{};$('#pan'+w).textContent=nombre(x.cl)?euros(marche(x)/nombre(x.cl)):'';$('#tot'+w).textContent=euros(caSemaine(w));});
+      let an=0;
+      MOIS.forEach((m,i)=>{const t=semaines(i).reduce((s,w)=>s+caSemaine(w),0);an+=t;$('#ca'+i).textContent=euros(t);});
+      $('#caAn').textContent=euros(an);
+    }else PRODUITS.forEach((p,i)=>{
+      const v=db.fin?.q?.[p]||{},somme=l=>Math.round(l.reduce((s,x)=>s+nombre(x),0)*100)/100;
+      $('#qm'+i).textContent=somme(sem.map(w=>v[w]))||'';$('#qa'+i).textContent=somme(Object.values(v))||'';
+    });
+  };
+  totaux();
+  document.querySelectorAll('[data-vue]').forEach(b=>b.onclick=()=>{finVue=b.dataset.vue;renderFinance();});
+  $('#mois').onchange=e=>{finMois=Number(e.target.value);renderFinance();};
+  document.querySelectorAll('[data-r],[data-q]').forEach(el=>el.onchange=()=>{
+    db.fin=db.fin||{};
+    const d=el.dataset,groupe=d.r?(db.fin.r=db.fin.r||{}):(db.fin.q=db.fin.q||{});
+    const cle=d.r||PRODUITS[d.q];
+    (groupe[cle]=groupe[cle]||{})[d.r?d.k:d.w]=el.value.trim();
+    save();totaux();
+  });
 }
 
 function renderAgenda(){
@@ -475,6 +528,7 @@ $('#importFile').onchange=async e=>{
     if(!data||!Array.isArray(data.plots))throw new Error();
     if(!confirm('Importer les données ? Cela remplacera les données actuelles de cet appareil.'))return;
     db={
+      fin:data.fin,
       plan:data.plan,
       plots:data.plots,
       crops:Array.isArray(data.crops)?data.crops:[],

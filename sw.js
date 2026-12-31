@@ -1,4 +1,4 @@
-const CACHE='maraicher-pro-v30';
+const CACHE='maraicher-pro-v32';
 const FILES=['./','./index.html','./styles.css','./app.js','./manifest.webmanifest','./icons/icon.svg'];
 
 self.addEventListener('install',e=>{
