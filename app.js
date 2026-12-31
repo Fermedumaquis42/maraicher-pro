@@ -325,6 +325,54 @@ const somme=l=>l.reduce((s,v)=>s+nombre(v),0);
 const recettesMois=m=>somme(m.cb)+somme(m.es)+somme(m.vi.map(x=>x[1]));
 const chargesMois=m=>somme(Object.values(m.c))+somme(m.fr.map(x=>x[2]));
 
+let lignesSup=0;
+
+// Lecture d'un ticket : propose TTC et TVA, à vérifier avant d'enregistrer
+function lireMontants(texte){
+  const lignes=texte.split('\n');
+  const montants=l=>[...l.replace(/(\d)\s*([.,])\s*(\d{2})(?!\d)/g,'$1.$3').replace(/\d+([.,]\d+)?\s*%/g,' ').matchAll(/(?<![\d.])\d{1,6}\.\d{2}(?!\d)/g)].map(x=>Number(x[0]));
+  const taux=Number((texte.match(/(?<!\d)(20|10|5[.,]5|2[.,]1)([.,]00?)?\s*%/)||[])[1]?.replace(',','.'))||0;
+  const totaux=lignes.filter(l=>/ttc|total|net [àa] payer|montant/i.test(l)).flatMap(montants);
+  const ttc=Math.max(0,...(totaux.length?totaux:lignes.flatMap(montants)));
+  const lues=lignes.filter(l=>/t\.?v\.?a/i.test(l)).flatMap(montants).filter(v=>v>0&&v<=ttc*.1668);
+  const attendu=taux?ttc*taux/(100+taux):0;
+  let tva=lues.length?(attendu?lues.reduce((p,v)=>Math.abs(v-attendu)<Math.abs(p-attendu)?v:p):Math.min(...lues)):attendu;
+  return {ttc,tva:Math.round(tva*100)/100,taux,calculee:!lues.length&&tva>0};
+}
+async function importerTicket(fichier){
+  const etat=$('#etatTicket');
+  try{
+    etat.textContent='Lecture de la photo… (la première fois peut prendre une minute)';
+    if(!window.Tesseract)await new Promise((ok,non)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=non;document.head.appendChild(s);});
+    const {data}=await Tesseract.recognize(fichier,'fra');
+    etat.textContent='';
+    verifierTicket(lireMontants(data.text),/gazole|gasoil|diesel/i.test(data.text)?'Gasoil':/p[ée]age|autoroute/i.test(data.text)?'Péages':'Autres');
+  }catch(e){
+    etat.textContent='Lecture impossible. Vérifiez la connexion ou saisissez les montants à la main.';
+  }
+}
+function verifierTicket(r,type){
+  const mois=finMois,d=document.createElement('dialog');
+  const alerte=!r.ttc?'Montant illisible : saisissez-le.':!r.tva?'TVA non trouvée : saisissez-la.':r.calculee?`TVA calculée à partir du taux de ${r.taux} %.`:'Comparez avec le ticket avant d’enregistrer.';
+  d.innerHTML=`<div class="dialog-head"><div><p class="eyebrow">${MOIS[mois][0]}</p><h2>Vérifier le ticket</h2></div></div><p style="font-size:13px">${alerte}</p>
+<div class="field"><label>Type</label><select>${['Gasoil','Péages','Autres','Cellier'].map(t=>`<option ${t===type?'selected':''}>${t}</option>`).join('')}</select></div>
+<div class="field"><label>Libellé</label><input></div><div class="field"><label>Total TTC</label><input inputmode="decimal"></div><div class="field"><label>TVA</label><input inputmode="decimal"></div>
+<div class="form-actions"><button type="button" class="secondary-btn">Annuler</button><button type="button" class="primary-btn">Enregistrer</button></div>`;
+  document.body.appendChild(d);
+  const [libelle,ttc,tva]=d.querySelectorAll('input'),choix=d.querySelector('select');
+  ttc.value=r.ttc||'';tva.value=r.tva||'';
+  d.onclose=()=>d.remove();
+  d.querySelector('.secondary-btn').onclick=()=>d.close();
+  d.querySelector('.primary-btn').onclick=()=>{
+    const t=Math.abs(nombre(ttc.value)),v=Math.abs(nombre(tva.value)),m=comptes.mois[mois];
+    if(!t||v>=t){alert('Vérifiez le total TTC et la TVA.');return;}
+    if(choix.value==='Cellier')m.tc=-v;
+    else m.fr.push([choix.value,choix.value==='Autres'?libelle.value.trim():'',-t,-Math.round((t-v)*100)/100,-v]);
+    sauverComptes();d.close();renderFinance();
+  };
+  d.showModal();
+}
+
 function corpsComptes(){
   if(!currentUser)return empty('Connectez-vous pour voir vos comptes.');
   if(!comptes||comptesDe!==currentUser.id){comptes=null;chargerComptes();return empty('Chargement des comptes…');}
@@ -356,7 +404,7 @@ function corpsComptes(){
     +rang('SOLDE FINAL','',`<span style="color:${fin<0?'#8f2f22':'#1d5c33'}">${euros(fin)}</span>`,true));
   // Dépenses : une colonne par type, comme dans Excel
   const cats=['Frais bancaire','Com TPE','Péages','Gasoil'],autres=parCat('Autres');
-  const n=Math.max(8,...cats.map(x=>parCat(x).length+2),autres.length+2);
+  const n=Math.max(8,...cats.map(x=>parCat(x).length),autres.length)+lignesSup;
   const caseDe=(cat,r,k,w,texte)=>champ(`data-cat="${cat}" data-n="${r}" data-k="${k}"`,parCat(cat)[r]?.[k],w,texte);
   const depenses=table('DÉPENSES <small>(avec un signe -)</small>',`<tr>${th('Frais')}${th('Com TPE')}${th('Péages')}${th('Gasoil')}${th('Autres',2)}${th('HT')}${th('TVA')}</tr>`
     +Array.from({length:n},(_,r)=>'<tr>'+cats.map(x=>td(caseDe(x,r,2))).join('')+td(caseDe('Autres',r,1,110,true))+td(caseDe('Autres',r,2))+td(caseDe('Autres',r,3,60))+td(caseDe('Autres',r,4,60))+'</tr>').join('')
@@ -368,11 +416,13 @@ function corpsComptes(){
     +'<tr>'+[euros(somme(m.cb)),euros(somme(m.es)),'Total',euros(somme(m.vi.map(x=>x[1])))].map(x=>td(x,'font-weight:700;background:#fff0c9')).join('')+'</tr>');
   // TVA : TTC, HT, TVA
   const charge=nom=>Math.abs(nombre(m.c[comptes.labels.indexOf(nom)]));
-  const lignes=[['Gasoil',Math.abs(tot('Gasoil'))],['Péages',Math.abs(tot('Péages'))],['Bouygues',charge('Bouygues')],['Creditpar (camion)',charge('Location camion')]].map(([nom,ttc])=>[nom,ttc,ttc/6]);
+  const lignes=[['Bouygues',charge('Bouygues')],['Creditpar (camion)',charge('Location camion')]].map(([nom,ttc])=>[nom,ttc,ttc/6]);
+  // TVA lue sur le ticket si elle existe, sinon 20 %
+  lignes.unshift(...['Gasoil','Péages'].map(cat=>[cat,Math.abs(tot(cat)),somme(parCat(cat).map(x=>Math.abs(x[4]??x[2]/6)))]));
   lignes.splice(2,0,['Autres',Math.abs(tot('Autres')),Math.abs(somme(autres.map(x=>x[4])))],['Cellier',charge('Cellier'),Math.abs(nombre(m.tc))]);
   const tva=table('TVA',`<tr>${th('')}${th('TTC')}${th('HT')}${th('TVA')}</tr>`+lignes.map(([nom,ttc,t])=>`<tr><th style="${c}text-align:left">${nom}</th>${td(euros(ttc))}${td(nom==='Autres'?euros(Math.abs(somme(autres.map(x=>x[3])))):euros(ttc?ttc-t:0))}${td(nom==='Cellier'?champ('data-tc',m.tc):euros(t))}</tr>`).join('')
     +`<tr><th style="${c}text-align:left">Total TVA</th>${td('')}${td('')}${td(euros(somme(lignes.map(x=>x[2]))),'font-weight:700')}</tr>`);
-  return `<p style="font-size:12px;margin:0 0 8px">Remplissez les cases jaunes. Gasoil, péages et commissions carte (Com TPE) : tableau DÉPENSES.</p><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">${details}${depenses}${recettes}${tva}</div>`;
+  return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><label class="primary-btn" style="padding:12px 16px;border-radius:12px;cursor:pointer">📷 Photo d’un ticket ou d’une facture<input type="file" id="ticket" accept="image/*" hidden></label><button class="secondary-btn" id="plusLigne" style="padding:12px 16px">＋ Ligne de dépenses</button></div><p id="etatTicket" style="font-size:13px"></p><p style="font-size:12px;margin:0 0 8px">Remplissez les cases jaunes. Gasoil, péages et commissions carte (Com TPE) : tableau DÉPENSES.</p><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">${details}${depenses}${recettes}${tva}</div>`;
 }
 // Page Bilan : toute l'année, après Décembre dans la liste des mois
 function corpsBilan(){
@@ -399,6 +449,8 @@ function brancherComptes(){
     scrollTo(0,y);
   },50);};
   const sur=(sel,fn)=>document.querySelectorAll(sel).forEach(el=>el.onchange=()=>{fn(el);maj();});
+  $('#ticket').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importerTicket(f);};
+  $('#plusLigne').onclick=()=>{lignesSup++;const y=scrollY;renderFinance();scrollTo(0,y);};
   sur('[data-charge]',el=>{m.c[el.dataset.charge]=val(el);});
   sur('[data-debut]',el=>{comptes.debut=val(el);});
   sur('[data-tc]',el=>{m.tc=val(el);});
