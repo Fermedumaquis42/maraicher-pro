@@ -329,6 +329,7 @@ function corpsComptes(){
   if(!currentUser)return empty('Connectez-vous pour voir vos comptes.');
   if(!comptes||comptesDe!==currentUser.id){comptes=null;chargerComptes();return empty('Chargement des comptes…');}
   if(comptes.erreur)return empty(esc(comptes.erreur));
+  if(finMois===12)return corpsBilan();
   const m=comptes.mois[finMois];
   let debut=nombre(comptes.debut);
   comptes.mois.slice(0,finMois).forEach(x=>debut+=recettesMois(x)+chargesMois(x));
@@ -345,16 +346,26 @@ function corpsComptes(){
   const parCat=c=>somme(m.fr.filter(x=>x[0]===c).map(x=>x[2]));
   const charge=nom=>nombre(m.c[comptes.labels.indexOf(nom)]);
   const tva=[['Gasoil',parCat('Gasoil')],['Péages',parCat('Péages')],['Bouygues',charge('Bouygues')],['Location camion',charge('Location camion')]].map(([n,ttc])=>[n,Math.abs(ttc)/6]).concat([['Cellier',Math.abs(nombre(m.tc))]]);
-  const an=comptes.mois.reduce((s,x)=>[s[0]+recettesMois(x),s[1]+chargesMois(x)],[0,0]);
   return bloc('Solde du mois',ligne('Solde au début',finMois?`<b>${euros(debut)}</b>`:champ('data-debut',comptes.debut))+ligne('Recettes',`<b>${euros(recettesMois(m))}</b>`)+ligne('Dépenses',`<b>${euros(chargesMois(m))}</b>`)+ligne('<b>Solde à la fin</b>',`<b style="font-size:18px;color:${fin<0?'#8f2f22':'#1d5c33'}">${euros(fin)}</b>`))
     +bloc('Recettes',recettes+ajout('cb','Remise CB')+ajout('es','Espèces')+ajout('vi','Virement'))
     +bloc('Charges fixes <small>(dépense avec un signe -)</small>',charges)
     +bloc('Frais et autres <small>(dépense avec un signe -)</small>',frais+ajout('fr','Ajouter une ligne'))
     +bloc('TVA du mois',tva.map(([n,v])=>ligne(n,euros(v))).join('')+ligne('<b>Total TVA</b>',`<b>${euros(somme(tva.map(x=>x[1])))}</b>`)+ligne('TVA Cellier à saisir',champ('data-tc',m.tc)))
-    +bloc('Bilan de l’année',ligne('Recettes',euros(an[0]))+ligne('Dépenses',euros(an[1]))+ligne('<b>Solde fin décembre</b>',`<b>${euros(nombre(comptes.debut)+an[0]+an[1])}</b>`));
+;
+}
+// Page Bilan : toute l'année, après Décembre dans la liste des mois
+function corpsBilan(){
+  const tous=comptes.mois,t=f=>tous.reduce((s,x)=>s+f(x),0);
+  const bloc=(titre,lignes)=>`<div style="background:#fff;border-radius:14px;padding:12px;margin-bottom:12px"><h2 style="font-size:16px;margin:0 0 8px">${titre}</h2>${lignes}</div>`;
+  const ligne=(g,v,gras)=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #eef1ec;font-size:14px;${gras?'font-weight:700':''}"><span>${g}</span><span>${euros(v)}</span></div>`;
+  const rec=t(recettesMois),dep=t(chargesMois);
+  return bloc('Recettes',ligne('Remises CB',t(x=>somme(x.cb)))+ligne('Espèces',t(x=>somme(x.es)))+ligne('Virements',t(x=>somme(x.vi.map(v=>v[1]))))+ligne('Total recettes',rec,true))
+    +bloc('Charges fixes',comptes.labels.map((l,i)=>l?ligne(esc(l),t(x=>nombre(x.c[i]))):'').join(''))
+    +bloc('Frais et autres',CATS.map(c=>ligne(c,t(x=>somme(x.fr.filter(f=>f[0]===c).map(f=>f[2]))))).join(''))
+    +bloc('Résultat',ligne('Solde au 1er janvier',nombre(comptes.debut))+ligne('Recettes',rec)+ligne('Dépenses',dep)+ligne('Solde fin décembre',nombre(comptes.debut)+rec+dep,true));
 }
 function brancherComptes(){
-  if(!comptes||comptes.erreur)return;
+  if(!comptes||comptes.erreur||finMois===12)return;
   const m=comptes.mois[finMois],maj=()=>{const y=scrollY;renderFinance();scrollTo(0,y);sauverComptes();};
   const val=el=>el.value.trim().replace(/\s/g,'');
   document.querySelectorAll('[data-charge]').forEach(el=>el.onchange=()=>{m.c[el.dataset.charge]=nombre(val(el));maj();});
@@ -377,7 +388,8 @@ function renderFinance(){
   const cell='border:1px solid #dfe6de;padding:6px;white-space:nowrap;';
   const champ=(attr,v)=>`<input ${attr} value="${esc(v??'')}" inputmode="decimal" style="width:68px;padding:8px 4px;border:1px solid #cfd8d0;border-radius:8px;text-align:right">`;
   const table=(tete,lignes)=>`<div style="overflow-x:auto;background:#fff;border-radius:12px"><table style="border-collapse:collapse;width:100%;font-size:13px"><tr style="background:#244b35;color:#fff">${tete.map(t=>`<th style="${cell}">${t}</th>`).join('')}</tr>${lignes}</table></div>`;
-  const sem=semaines(finMois),collant=cell+'position:sticky;left:0;background:#fff;text-align:left;';
+  if(finVue!=='comptes'&&finMois===12)finMois=11;
+  const sem=finMois<12?semaines(finMois):[],collant=cell+'position:sticky;left:0;background:#fff;text-align:left;';
   let corps;
   if(finVue==='recettes'){
     corps=table(['Semaine','Clients','CB','Espèces','Panier moyen','Mag / resto','Total'],
@@ -390,8 +402,8 @@ function renderFinance(){
       PRODUITS.map((p,i)=>`<tr><th style="${collant}">${esc(p)}</th>${sem.map(w=>`<td style="${cell}">${champ(`data-q="${i}" data-w="${w}"`,db.fin?.q?.[p]?.[w])}</td>`).join('')}<td style="${cell}" id="qm${i}"></td><td style="${cell}font-weight:700" id="qa${i}"></td></tr>`).join(''));
   }
   const onglet=(v,t)=>`<button class="${finVue===v?'primary-btn':'secondary-btn'}" data-vue="${v}" style="flex:1;opacity:${finVue===v?1:.6}">${t}</button>`;
-  shell('Finances 2027',`${MOIS[finMois][0]} · semaines ${MOIS[finMois][1]} à ${MOIS[finMois][2]}`,
-    `<div style="display:flex;gap:8px;margin-bottom:10px">${onglet('recettes','Recettes')}${onglet('quantites','Quantités marché')}${onglet('comptes','Comptes')}</div><select id="mois" style="width:100%;padding:10px;border-radius:10px;margin-bottom:12px">${MOIS.map((m,i)=>`<option value="${i}" ${i===finMois?'selected':''}>${m[0]}</option>`).join('')}</select>${corps}`);
+  shell('Finances 2027',finMois===12?'Bilan de l’année':`${MOIS[finMois][0]} · semaines ${MOIS[finMois][1]} à ${MOIS[finMois][2]}`,
+    `<div style="display:flex;gap:8px;margin-bottom:10px">${onglet('recettes','Recettes')}${onglet('quantites','Quantités marché')}${onglet('comptes','Comptes')}</div><select id="mois" style="width:100%;padding:10px;border-radius:10px;margin-bottom:12px">${MOIS.map((m,i)=>`<option value="${i}" ${i===finMois?'selected':''}>${m[0]}</option>`).join('')}${finVue==='comptes'?`<option value="12" ${finMois===12?'selected':''}>📊 Bilan</option>`:''}</select>${corps}`);
   const totaux=()=>{
     if(finVue==='comptes')return;
     if(finVue==='recettes'){
